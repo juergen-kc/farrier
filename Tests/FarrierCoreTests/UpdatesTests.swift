@@ -41,6 +41,9 @@ struct UpdatesTests {
         #expect(b[0].installed == "2.50.0" && b[0].available == "2.51.0" && b[0].pinned == nil)
         #expect(b[1].pinned == true && b[2].source == "homebrewCask")
         #expect(UpdateParsers.homebrew("not json") == nil)
+        // Notices around the JSON, as on the VM.
+        #expect(UpdateParsers.homebrew("==> Downloading Homebrew API data\n" + brewJSON + "\nWarning: taps not trusted\n")?.count == 3)
+        #expect(UpdateParsers.homebrew("{\"something\": 1}") == nil)
         let m = UpdateParsers.mas("497799835 Xcode (27.1 -> 27.2)\n1295203466 Microsoft Remote Desktop (10.9 -> 10.10)\nWarning: something\n")
         #expect(m.map(\.name) == ["Xcode", "Microsoft Remote Desktop"] && m[0].id == "497799835" && m[1].available == "10.10")
     }
@@ -64,6 +67,13 @@ struct UpdatesTests {
         let failing = UpdatesCollector.run(runner: RecordedRunner(["\(brew) outdated --json=v2": CommandResult(status: 0, stdout: brewJSON)]),
                                            brewPaths: [brew], masPaths: [])
         #expect(failing.sources[0].status == "failed" && failing.updates.count == 3)
+        // A non-zero exit with valid JSON still counts; a real failure says brew's own reason.
+        let nonzero = UpdatesCollector.run(only: ["homebrew"], runner: RecordedRunner([
+            "\(brew) outdated --json=v2": CommandResult(status: 1, stdout: brewJSON)]), brewPaths: [brew], masPaths: [])
+        #expect(nonzero.sources[0].status == "checked" && nonzero.updates.count == 3)
+        let broken = UpdatesCollector.run(only: ["homebrew"], runner: RecordedRunner([
+            "\(brew) outdated --json=v2": CommandResult(status: 1, stdout: "", stderr: "Error: no such tap")]), brewPaths: [brew], masPaths: [])
+        #expect(broken.sources[0].detail == "brew outdated: exit 1: Error: no such tap")
     }
 
     @Test func mcpTool() throws {

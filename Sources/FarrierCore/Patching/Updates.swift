@@ -64,8 +64,12 @@ public enum UpdateParsers {
     }
 
     /// `brew outdated --json=v2`: `{"formulae": [{name, installed_versions, current_version, pinned}], "casks": [...]}`.
+    /// Homebrew can print progress or notices around the JSON (API downloads, tap warnings): the object from the
+    /// first `{` to the last `}` is read.
     public static func homebrew(_ s: String) -> [PendingUpdate]? {
-        guard let o = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any] else { return nil }
+        guard let open = s.firstIndex(of: "{"), let close = s.lastIndex(of: "}"), open < close,
+              let o = try? JSONSerialization.jsonObject(with: Data(s[open...close].utf8)) as? [String: Any],
+              o["formulae"] != nil || o["casks"] != nil else { return nil }
         func items(_ key: String, _ source: String) -> [PendingUpdate] {
             ((o[key] as? [[String: Any]]) ?? []).compactMap { f in
                 guard let name = f["name"] as? String else { return nil }
@@ -124,11 +128,16 @@ public enum UpdatesCollector {
         if want("homebrew") {
             if let brew = firstExisting(brewPaths) {
                 // Reads the local index; it doesn't update it (that's `brew update`'s job, and it changes things).
-                if let r = runner.run(brew, ["outdated", "--json=v2"], timeout: 120), r.status == 0, let found = UpdateParsers.homebrew(r.stdout) {
+                // The JSON decides, not the exit status: brew can exit non-zero while still listing what's outdated.
+                let r = runner.run(brew, ["outdated", "--json=v2"], timeout: 120)
+                if let r, let found = UpdateParsers.homebrew(r.stdout) {
                     updates += found
                     status.append(.init(source: "homebrew", status: "checked", detail: "as of the last `brew update`"))
                 } else {
-                    status.append(.init(source: "homebrew", status: "failed", detail: "brew outdated failed"))
+                    let why = r.map { r in
+                        r.timedOut ? "timed out" : "exit \(r.status): \(r.stderr.trimmingCharacters(in: .whitespacesAndNewlines).suffix(300))"
+                    } ?? "couldn't run \(brew)"
+                    status.append(.init(source: "homebrew", status: "failed", detail: "brew outdated: \(why)"))
                 }
             } else {
                 status.append(.init(source: "homebrew", status: "not installed", detail: nil))
