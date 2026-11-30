@@ -373,7 +373,7 @@ struct DebugCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "debug",
         abstract: "Look into problems: the unified log, sleep and wake, crash reports, processes, the network. Read-only.",
-        subcommands: [Logs.self, Power.self, Crashes.self, Processes.self, Network.self]
+        subcommands: [Logs.self, Power.self, Crashes.self, Processes.self, Network.self, Sysdiagnose.self]
     )
 
     static func run<T>(_ body: () throws -> T) throws -> T {
@@ -497,6 +497,36 @@ struct DebugCommand: ParsableCommand {
                              q.downloadMbps ?? 0, q.uploadMbps ?? 0, q.responsivenessRPM ?? 0, q.baseRTTms ?? 0))
             }
             for note in n.notes { print("note: \(note)") }
+        }
+    }
+
+    struct Sysdiagnose: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Run sysdiagnose through the helper and show its key findings (takes several minutes).",
+            discussion: "Only the summary is shown; the sysdiagnose is deleted afterwards. --keep moves it to /var/tmp instead, owned by you, to attach to a bug report."
+        )
+
+        @Flag(help: "Keep the sysdiagnose in /var/tmp.") var keep = false
+        @Flag(help: "Output JSON.") var json = false
+        @OptionGroup var redaction: RedactOption
+
+        func run() throws {
+            redaction.apply()
+            try Helper.macOnly()
+            if !json { FileHandle.standardError.write(Data("running sysdiagnose; this takes several minutes…\n".utf8)) }
+            let s = try DebugCommand.run { try Operations.sysdiagnose(FarrierContext.live(actor: "cli"), keep: keep) }
+            if json { try Output.json(s); return }
+            print("sysdiagnose: \(s.files) files, \(ByteCount.format(s.bytes))\(s.seconds.map { ", \($0) s" } ?? "")")
+            print(s.reports.isEmpty ? "crash, hang and panic reports: none" : "crash, hang and panic reports:")
+            for r in s.reports { print("  \(r.count)× \(r.process) (\(r.kind))") }
+            print(s.fullVolumes.isEmpty ? "volumes 90% full or more: none" : "volumes 90% full or more:")
+            for v in s.fullVolumes { print("  \(v.capacityPercent)%  \(v.mount)") }
+            if s.pageouts != nil || s.swapouts != nil { print("memory: \(s.pageouts.map(String.init) ?? "?") pageouts, \(s.swapouts.map(String.init) ?? "?") swapouts") }
+            if !s.topCPU.isEmpty { print("most CPU: " + s.topCPU.map { "\($0.command) \(String(format: "%.0f%%", $0.cpu))" }.joined(separator: ", ")) }
+            if !s.highCPUSampled.isEmpty { print("sampled by sysdiagnose for high CPU: \(s.highCPUSampled.joined(separator: ", "))") }
+            print("third-party kernel extensions: \(s.thirdPartyKexts.isEmpty ? "none" : s.thirdPartyKexts.joined(separator: ", "))")
+            if let k = s.keptAt { print("kept at \(k)") } else { print("the sysdiagnose was deleted (--keep keeps it)") }
+            for n in s.notes { print("note: \(n)") }
         }
     }
 

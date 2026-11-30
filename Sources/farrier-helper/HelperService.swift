@@ -293,6 +293,19 @@ extension HelperService {
         }
     }
 
+    func runSysdiagnose(keep: Bool, clientVersion: String, reply: @escaping (Data) -> Void) {
+        if let refusal = gate(clientVersion, "runSysdiagnose") {
+            return reply(HelperWire.encode(SysdiagnoseReply(summary: nil, error: refusal)))
+        }
+        let caller = NSXPCConnection.current()?.effectiveUserIdentifier ?? 0
+        helperLog("runSysdiagnose keep=\(keep) for uid \(caller)")
+        do {
+            reply(HelperWire.encode(SysdiagnoseReply(summary: try SysdiagnoseRun.run(keep: keep, owner: caller), error: nil)))
+        } catch {
+            reply(HelperWire.encode(SysdiagnoseReply(summary: nil, error: "\(error)")))
+        }
+    }
+
     func listSystemQuarantine(clientVersion: String, reply: @escaping (Data) -> Void) {
         if let refusal = gate(clientVersion, "listSystemQuarantine") {
             return reply(HelperWire.encode(SystemQuarantineReply(manifests: nil, error: refusal)))

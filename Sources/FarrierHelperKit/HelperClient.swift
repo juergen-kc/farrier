@@ -168,6 +168,16 @@ public enum HelperClient {
         return report
     }
 
+    /// Runs sysdiagnose through the helper (several minutes) and returns its summary. `keep`: the sysdiagnose is moved
+    /// to /var/tmp and given to the user instead of being deleted.
+    public static func runSysdiagnose(keep: Bool) throws -> SysdiagnoseSummary {
+        try ensureCurrent()
+        let data = try call(timeout: 1_500) { h, r in h.runSysdiagnose(keep: keep, clientVersion: HelperConstants.handshakeVersion, reply: r) }
+        guard let reply = HelperWire.decode(SysdiagnoseReply.self, data) else { throw HelperUnavailable.connection("unreadable reply") }
+        guard let summary = reply.summary else { throw HelperUnavailable.connection(reply.error ?? "no summary") }
+        return summary
+    }
+
     /// The root-only quarantine's manifests.
     public static func listSystemQuarantine() throws -> [QuarantineManifest] {
         try ensureCurrent()

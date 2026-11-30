@@ -2,7 +2,7 @@
 
 > Status: design draft. Names and schemas may change before v0.1. **Implemented so far** (`farrier mcp`):
 > `farrier_status`, `facts_collect`, `posture_check`, `posture_explain`, `posture_plan_remediation`, `plan_show`,
-> `apply_plan`, `plan_undo`, `inventory`, `cleanup_scan`, `snapshot_create`, `snapshot_list`, `snapshot_diff`, `log_query`, `power_history`, `crash_reports`, `network_diagnose`, `process_snapshot`, `disk_usage`, `cleanup_plan`, `quarantine_list`, `quarantine_restore`, `quarantine_plan_expiry`, `journal_recent`, `exceptions_list`, `posture_plan_exception`, and the `security-checkup`
+> `apply_plan`, `plan_undo`, `inventory`, `cleanup_scan`, `snapshot_create`, `snapshot_list`, `snapshot_diff`, `log_query`, `power_history`, `crash_reports`, `network_diagnose`, `process_snapshot`, `sysdiagnose_summarize`, `disk_usage`, `cleanup_plan`, `quarantine_list`, `quarantine_restore`, `quarantine_plan_expiry`, `journal_recent`, `exceptions_list`, `posture_plan_exception`, and the `security-checkup`
 > prompt.
 > `farrier_status`, `facts_collect`, `journal_recent`, `cleanup_scan` and the two exception tools are additions to this catalog.
 
@@ -73,7 +73,7 @@ with on-device approval for T3 and T4.
 | `crash_reports` | T0 | Implemented. Crash, hang and panic `.ips` reports from `~/Library/Logs/DiagnosticReports` and `/Library/Logs/DiagnosticReports`, newest first (`days`, `process`, `includeOther`). With `report` (a file name from the list, never a path): exception, signal, termination, the app's note, the crashed thread's top frames, or the panic string. |
 | `network_diagnose` | T0 (network) | Implemented. The default route and primary interface (addresses, status), DNS resolvers and search domains, HTTP/HTTPS/SOCKS proxies and PAC, and timed checks: a DNS lookup (`dscacheutil`) and a TCP connect to `host`:443 (default apple.com; only hostnames are accepted). With `quality`, `networkQuality` too. |
 | `process_snapshot` | T0 | Implemented. Two `top` samples `seconds` apart (1–10): CPU user/system/idle, load, memory used/wired/compressed/unused, swap, and the top `count` processes by CPU, memory and energy impact. Command names only, never arguments. |
-| `sysdiagnose_summarize` | T1 (long, Tasks) | Collect a sysdiagnose and return the key findings. |
+| `sysdiagnose_summarize` | T1 (long) | Implemented. The helper runs `sysdiagnose -u -b -n` into a root-only folder (one at a time, up to 20 minutes) and returns only a summary: crash, hang and panic reports by process, volumes at least 90% full, pageouts and swapouts, the top CPU users (executable names only), third-party kernel extensions, and what it couldn't find. The sysdiagnose is then deleted, or with `keep` moved to `/var/tmp` and given to the user. Progress notifications keep the client waiting. |
 
 ## Management adapters
 

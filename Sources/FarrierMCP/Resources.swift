@@ -95,6 +95,7 @@ public enum ToolProgress {
         case "power_history": what = "reading the power management log"
         case "process_snapshot": what = "sampling CPU, memory and energy use"
         case "network_diagnose": what = "checking the route, DNS, proxies and connectivity"
+        case "sysdiagnose_summarize": what = "running sysdiagnose (this takes several minutes)"
         case "cleanup_scan": what = "measuring caches and logs"
         case "disk_usage": what = "measuring caches, developer data and apps"
         case "cleanup_plan": what = "measuring caches and logs, then planning"

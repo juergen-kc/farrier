@@ -64,6 +64,14 @@ public struct FarrierContext {
     public var debugRunner: CommandRunning = ProcessRunner()
     /// The home folder whose DiagnosticReports `crash_reports` reads (with /Library/Logs/DiagnosticReports).
     public var crashHome: String = FileManager.default.homeDirectoryForCurrentUser.path
+    /// Runs sysdiagnose through the helper and returns its summary.
+    public var runSysdiagnose: (Bool) throws -> SysdiagnoseSummary = { keep in
+        #if os(macOS)
+        return try HelperClient.runSysdiagnose(keep: keep)
+        #else
+        throw OperationError("sysdiagnose needs macOS and Farrier.app's helper")
+        #endif
+    }
     /// Saved snapshots of the inventory and settings.
     public var snapshots: SnapshotStore = .default
     /// The privileged helper's scan of system locations, and its root-only quarantine.
@@ -483,6 +491,12 @@ public enum Operations {
     public static func networkDiagnose(_ ctx: FarrierContext, host: String = "apple.com", quality: Bool = false) throws -> NetworkReport {
         do { return try NetworkDiagnose.run(host: host, quality: quality, runner: ctx.debugRunner) } catch let e as PlanError {
             throw OperationError(e.description)
+        }
+    }
+
+    public static func sysdiagnose(_ ctx: FarrierContext, keep: Bool = false) throws -> SysdiagnoseSummary {
+        do { return try ctx.runSysdiagnose(keep) } catch let e as OperationError { throw e } catch {
+            throw OperationError("sysdiagnose failed: \(error)")
         }
     }
 
