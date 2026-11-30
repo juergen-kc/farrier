@@ -7,6 +7,7 @@ public enum JumpCloud: ManagementAdapter {
     public static let id = "jumpcloud"
     public static let displayName = "JumpCloud"
     public static let operations: Set<String> = ["deviceRecord"]
+    public static let writeOperations: Set<String> = [MgmtReport.operation]
     public static let agentDirectory = "/opt/jc"
     public static let configPath = "/opt/jc/jcagent.conf"
     public static let keyPath = "/opt/jc/client.key"
@@ -66,6 +67,31 @@ public enum JumpCloud: ManagementAdapter {
         return DeviceRecord(id: id, displayName: s("displayName"), hostname: s("hostname"), os: s("os"), version: s("version"),
                             agentVersion: s("agentVersion"), lastContact: s("lastContact"), active: o["active"] as? Bool,
                             fileVault: fde?["active"] as? Bool, fileVaultKeyEscrowed: fde?["keyPresent"] as? Bool)
+    }
+
+    /// The system record's custom attributes (`attributes: [{name, value}]`), as JumpCloud returns them.
+    public static func attributes(_ systemJSON: Data) -> [[String: Any]]? {
+        guard let o = try? JSONSerialization.jsonObject(with: systemJSON) as? [String: Any] else { return nil }
+        guard let a = o["attributes"] else { return [] }
+        if a is NSNull { return [] }
+        return a as? [[String: Any]]
+    }
+
+    /// The PUT body: the record's attributes with Farrier's replaced by `report`'s; every other attribute is kept as
+    /// it is (JumpCloud replaces the whole list).
+    public static func reportBody(currentSystemJSON: Data, report: MgmtReport.Report) -> Data? {
+        guard let current = attributes(currentSystemJSON) else { return nil }
+        let kept = current.filter { !(($0["name"] as? String)?.hasPrefix(MgmtReport.attributePrefix) ?? false) }
+        let ours: [[String: Any]] = report.attributes.map { ["name": $0.name, "value": $0.value] }
+        return try? JSONSerialization.data(withJSONObject: ["attributes": kept + ours], options: [.sortedKeys])
+    }
+
+    /// Whether a system record holds exactly `report`'s values (JumpCloud may accept a change it doesn't store).
+    public static func holds(_ systemJSON: Data, report: MgmtReport.Report) -> Bool {
+        guard let current = attributes(systemJSON) else { return false }
+        var byName: [String: String] = [:]
+        for a in current { if let n = a["name"] as? String { byName[n] = a["value"] as? String } }
+        return report.attributes.allSatisfy { byName[$0.name] == $0.value }
     }
 
     /// The agent key as DER PKCS#1 (what `SecKeyCreateWithData` takes for RSA): from PEM, either

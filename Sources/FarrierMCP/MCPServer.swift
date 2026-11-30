@@ -262,6 +262,16 @@ public enum ToolCatalog {
              inputSchema: schema(["adapter": ["type": "string", "description": "Adapter id, e.g. jumpcloud"]]),
              annotations: .init(title: "Compare with the management plane", readOnlyHint: true, destructiveHint: false,
                                 idempotentHint: true, openWorldHint: true)),
+        Tool(name: "mgmt_report_plan", title: "Plan reporting posture to the management plane",
+             description: "Plan writing this Mac's posture result into its record in the management plane (JumpCloud), as "
+                 + "custom attributes: farrierPosture (pass or fail), farrierFailCount, farrierFailing (the failing rule ids) "
+                 + "and farrierCheckedAt. The management plane's groups and policies can then act on it; Farrier itself "
+                 + "changes nothing on the Mac. Only when the user asks: nothing is written until apply_plan, which asks the "
+                 + "user on the Mac (T4). Other attributes on the record are kept. `adapter` picks one; by default the only "
+                 + "one installed.",
+             inputSchema: schema(["adapter": ["type": "string", "description": "Adapter id, e.g. jumpcloud"]]),
+             annotations: .init(title: "Plan reporting posture to the management plane", readOnlyHint: false,
+                                destructiveHint: false, idempotentHint: false, openWorldHint: false)),
         Tool(name: "updates_list", title: "Pending updates",
              description: "Read-only: pending updates from macOS Software Update (macOS releases, security responses and other "
                  + "Apple software, with whether each restarts the Mac; asks Apple's servers, which can take a minute), Homebrew "
@@ -444,6 +454,8 @@ public enum ToolCatalog {
                 return try result(Operations.mgmtStatus(ctx))
             case "mgmt_compare":
                 return try result(Operations.mgmtCompare(ctx, adapter: try optionalString(args, "adapter")))
+            case "mgmt_report_plan":
+                return try result(Operations.planMgmtReport(ctx, adapter: try optionalString(args, "adapter")))
             case "updates_list":
                 return try result(Operations.updatesList(ctx, sources: try stringSet(args["sources"], "sources")))
             case "updates_plan":

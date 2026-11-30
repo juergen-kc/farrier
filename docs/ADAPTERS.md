@@ -6,8 +6,7 @@ it must follow, and how to test and submit one.
 
 The rule behind all of it: **Farrier diagnoses, the management plane enforces.** An adapter reads the management
 plane's record of this Mac and reports where it differs from the Mac itself. It doesn't change settings on the Mac,
-and it doesn't change anything in the management plane without a T4 plan the user approves (write-back isn't built
-yet; see [Write-back](#write-back-not-yet)).
+and it changes nothing in the management plane without a T4 plan the user approves (see [Write-back](#write-back)).
 
 ## What an adapter provides
 
@@ -15,6 +14,7 @@ yet; see [Write-back](#write-back-not-yet)).
 | --- | --- | --- |
 | `mgmt_status` | `farrier adapter status` | `detect()`, and a `deviceRecord` operation |
 | `mgmt_compare` | `farrier adapter compare [--adapter ID]` | `compare(...)`, usually `DeviceComparison.standard` |
+| `mgmt_report_plan` | `farrier plan report [--adapter ID]` | optional: `writeOperations` and `report(_:)` |
 
 Both tools iterate over the registered adapters, so a new adapter shows up in them without changes to the tools,
 the CLI or the MCP server.
@@ -214,13 +214,41 @@ The helper half builds only on macOS. To try the whole path, build and install F
 README.md, then run `farrier helper register` and `farrier adapter status`. The helper's own output (`helperLog`)
 goes to standard error, not to the macOS log.
 
-## Write-back (not yet)
+## Write-back
 
-Write-back will be a separate `mgmt_report_plan` tool. It plans writing findings into the management plane (for
-example, a device attribute that a dynamic group or policy there acts on). Plans are T4: they need the user's
-approval on the Mac, which the helper checks before sending anything. An adapter will declare its write operations
-apart from its read operations. The approval proof (`planProof`) will travel with `adapterRequest`, and the helper
-will refuse a write operation without one. Until that exists, adapters are read-only.
+Write-back is optional. It records the posture result in the management plane's record of this Mac, so the
+management plane's own groups and policies can act on it. For example, a dynamic group of failing Macs gets a fix
+policy. Farrier still changes nothing on the Mac.
+
+How it works:
+
+1. `mgmt_report_plan` (`farrier plan report`) runs the posture check and makes a **T4 plan** with one
+   `mgmt.report` item. The values to write are fixed in the plan as parameters: `posture` (pass or fail),
+   `failCount`, `failing` (at most 40 sorted rule ids) and `checkedAt`. The approval prompt shows them.
+2. `apply_plan` asks the user for Touch ID or their password. The helper verifies the approval (`applyPlan`),
+   validates the parameters again (`MgmtReport.validate`), and only then calls the adapter's `report(_:)`. There is
+   no XPC verb for writing: a write without a verified T4 approval has no way into the helper.
+3. The adapter writes these attributes: `farrierPosture`, `farrierFailCount`, `farrierFailing` and
+   `farrierCheckedAt`. It must keep every attribute whose name doesn't start with `farrier`. It must then read the
+   record back and fail unless the values were stored, because a platform may accept a field it ignores.
+
+To support it, an adapter adds the write operation to the core half:
+
+```swift
+public static let writeOperations: Set<String> = [MgmtReport.operation]
+```
+
+It also implements the write in the privileged half:
+
+```swift
+static func report(_ report: MgmtReport.Report) throws -> String {
+    // read the record, replace only `report.attributes`, write, read back, compare
+    // return what was written, for the journal, e.g. "farrierPosture=fail farrierFailCount=2 …"
+}
+```
+
+Neither Farrier nor the adapter undoes a report. A later report overwrites it. Unknown findings don't count as
+failing.
 
 ## Adapters
 
@@ -237,4 +265,12 @@ will refuse a write operation without one. Until that exists, adapters are read-
   computed over `GET <path> HTTP/1.1\ndate: <date>`.
 - **Record:** display name, hostname, OS and version, agent version, last contact, active, `fde.active` and
   `fde.keyPresent`.
+- **Write-back:**
+  1. `GET` the record.
+  2. `PUT /api/systems/{systemKey}` with `{"attributes": [...]}`. The body holds the existing attributes, with
+     Farrier's replaced. JumpCloud replaces the whole list, so the others must be sent again. The request is signed
+     the same way, over `PUT <path> HTTP/1.1\ndate: <date>`.
+  3. Read back the PUT reply, or failing that a fresh `GET`, to confirm the values were stored.
+
+  If the record's attributes can't be read, nothing is written.
 - **Checked:** against a JumpCloud account on macOS 27.2.1, agent 2.219.0.

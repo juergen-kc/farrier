@@ -152,7 +152,7 @@ fixture tests for every supported macOS version.
   | `deleteLocalSnapshot(name, planProof)` | Delete an APFS local snapshot (irreversible, so it is T3) |
   | `applyPlan(plan, payload, signature)` | Verify the approval and carry out the plan's items, all in one call. Items are **remediation catalog** actions only (so far `firewall.enable`, `firewall.stealthEnable`, `gatekeeper.enable`, `softwareupdate.enableSecurityAutoInstall` and the exception changes); the helper takes no settings, values, commands or paths from the client |
   | `uninstallPkgReceipt(id, planProof)` | Remove installer receipts and files listed in a bill of materials (BOM) |
-  | `adapterRequest(adapter, op, planProof?)` | Make a signed management-plane call (JumpCloud System Context). Implemented read-only (protocol 9): `jumpcloud` / `deviceRecord` only; the helper picks host and path and returns the parsed record. `planProof` comes with write-back. |
+  | `adapterRequest(adapter, op, planProof?)` | Make a signed management-plane call (JumpCloud System Context). Implemented read-only (protocol 9): `jumpcloud` / `deviceRecord` only; the helper picks host and path and returns the parsed record. Writes don't use this verb: they're `mgmt.report` plan items, applied through `applyPlan` after the T4 approval (protocol 10). |
   | `beginApproval(planHash)` | Issue a one-time nonce and expiry for one approval (prevents replay) |
   | `enrollApprovalKey(publicKey, authorization)` | Register the approval public key. Requires **admin** authorization (see below) |
   | `revokeApprovalKey(authorization)` | Remove the enrolled key, for rotation or uninstall. Requires admin authorization |
@@ -429,7 +429,7 @@ the registry.
 with the JumpCloud agent's device key, so no admin API key lives on the machine. The key
 is readable only by root, so all adapter calls go through the helper's `adapterRequest` verb.
 
-Implemented (read-only): `mgmt_status` and `mgmt_compare`. The helper reads `systemKey` from
+Implemented: `mgmt_status` and `mgmt_compare`, and write-back with `mgmt_report_plan`. The helper reads `systemKey` from
 `/opt/jc/jcagent.conf` (the EU console when the agent talks to `*.eu.jumpcloud.com`), loads
 `/opt/jc/client.key` (PKCS#1 or PKCS#8 PEM), and sends `GET /api/systems/{systemKey}` with a
 `Date` header and `Authorization: Signature keyId="system/{systemKey}",headers="request-line date",
@@ -440,8 +440,11 @@ the config can change the path. Only the fields Farrier compares leave the helpe
 Planned:
 
 - compare with applied policies (where System Context allows reading them)
-- optionally write findings back (for example, a description or attribute) so that dynamic groups and
-  policies in JumpCloud perform the remediation
+Write-back: `mgmt_report_plan` makes a T4 plan with one `mgmt.report` item whose parameters hold the posture result.
+After the approval, the helper's `Remediator` validates the parameters again. It then writes them as custom
+attributes (`farrierPosture`, `farrierFailCount`, `farrierFailing`, `farrierCheckedAt`) with a signed
+`PUT /api/systems/{systemKey}`, keeping the record's other attributes, and reads them back. Writes go only through
+`applyPlan`. There is no separate verb, so the plan's approval is the proof that `planProof` stands for.
 
 Rule: **Farrier diagnoses, the management plane enforces.**
 

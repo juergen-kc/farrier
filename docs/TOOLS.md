@@ -2,7 +2,7 @@
 
 > Status: design draft. Names and schemas may change before v0.1. **Implemented so far** (`farrier mcp`):
 > `farrier_status`, `facts_collect`, `posture_check`, `posture_explain`, `posture_plan_remediation`, `plan_show`,
-> `apply_plan`, `plan_undo`, `inventory`, `cleanup_scan`, `snapshot_create`, `snapshot_list`, `snapshot_diff`, `log_query`, `power_history`, `crash_reports`, `network_diagnose`, `process_snapshot`, `sysdiagnose_summarize`, `updates_list`, `updates_plan`, `mgmt_status`, `mgmt_compare`, `disk_usage`, `cleanup_plan`, `quarantine_list`, `quarantine_restore`, `quarantine_plan_expiry`, `journal_recent`, `exceptions_list`, `posture_plan_exception`, and the `security-checkup`
+> `apply_plan`, `plan_undo`, `inventory`, `cleanup_scan`, `snapshot_create`, `snapshot_list`, `snapshot_diff`, `log_query`, `power_history`, `crash_reports`, `network_diagnose`, `process_snapshot`, `sysdiagnose_summarize`, `updates_list`, `updates_plan`, `mgmt_status`, `mgmt_compare`, `mgmt_report_plan`, `disk_usage`, `cleanup_plan`, `quarantine_list`, `quarantine_restore`, `quarantine_plan_expiry`, `journal_recent`, `exceptions_list`, `posture_plan_exception`, and the `security-checkup`
 > prompt.
 > `farrier_status`, `facts_collect`, `journal_recent`, `cleanup_scan` and the two exception tools are additions to this catalog.
 
@@ -81,7 +81,7 @@ with on-device approval for T3 and T4.
 |---|---|---|
 | `mgmt_status` | T1 (network) | Implemented for JumpCloud (`farrier adapter status`). For each registered adapter (docs/ADAPTERS.md), in `adapters`: whether the agent is installed (its LaunchDaemon or `/opt/jc`), and if so JumpCloud's record of this Mac: display name, hostname, macOS version, agent version, last contact, active, FileVault and whether its recovery key is escrowed. The helper makes the request (`adapterRequest`), signed with the agent's root-only device key. |
 | `mgmt_compare` | T1 (network) | Implemented for JumpCloud (`farrier adapter compare [--adapter ID]`). `adapter` picks the adapter; by default the only one installed. This Mac's facts against the record (`DeviceComparison.standard`): macOS version (`os.version`), FileVault (`filevault.status`), hostname, and whether the agent checked in within a day. Each check agrees, disagrees, or is unknown when one side has no value. |
-| `mgmt_report_plan` | T0 | Not yet implemented. Plan a write-back of findings to the management plane (applied as T4). |
+| `mgmt_report_plan` | T0 → applied as T4 | Implemented for JumpCloud (`farrier plan report [--adapter ID]`). Runs the posture check and plans writing its result into this Mac's record as custom attributes: `farrierPosture` (pass/fail), `farrierFailCount`, `farrierFailing` (up to 40 rule ids), `farrierCheckedAt`. Other attributes are kept. `apply_plan` asks the user on the Mac. The helper then writes the attributes, signed with the agent's device key, and reads them back to confirm. No undo; a later report overwrites it. |
 
 ## Resources
 

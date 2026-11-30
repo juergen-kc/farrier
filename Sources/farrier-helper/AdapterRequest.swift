@@ -15,6 +15,9 @@ protocol PrivilegedAdapter {
     static var hosts: Set<String> { get }
     /// Performs one of `Core.operations` and returns the parsed record.
     static func perform(_ op: String) throws -> DeviceRecord
+    /// Writes an approved posture report (`MgmtReport.operation`), and checks it was stored. Returns what was written.
+    /// Only called from `Remediator`, after the plan's T4 approval was verified.
+    static func report(_ report: MgmtReport.Report) throws -> String
 }
 
 enum AdapterRequest {
@@ -23,6 +26,12 @@ enum AdapterRequest {
     static func run(adapter: String, op: String) throws -> DeviceRecord {
         guard let a = adapters.first(where: { $0.id == adapter }) else { throw PlanError("unknown adapter \(adapter)") }
         return try a.run(op)
+    }
+
+    /// Write-back for an approved `mgmt.report` item.
+    static func report(_ report: MgmtReport.Report) throws -> String {
+        guard let a = adapters.first(where: { $0.id == report.adapter }) else { throw PlanError("unknown adapter \(report.adapter)") }
+        return try a.runReport(report)
     }
 }
 
@@ -35,8 +44,16 @@ extension PrivilegedAdapter {
         return try perform(op)
     }
 
-    /// GET over HTTPS to one of `hosts`; the body and status code. Ephemeral session: no cookies, no cache.
-    static func get(_ req: URLRequest) throws -> (Data, Int) {
+    static func runReport(_ r: MgmtReport.Report) throws -> String {
+        guard Core.writeOperations.contains(MgmtReport.operation) else { throw PlanError("\(Core.displayName) has no write-back") }
+        guard Core.detect().installed else { throw PlanError("the \(Core.displayName) agent isn't installed on this Mac") }
+        return try report(r)
+    }
+
+    static func report(_ report: MgmtReport.Report) throws -> String { throw PlanError("\(Core.displayName) has no write-back") }
+
+    /// A request over HTTPS to one of `hosts`; the body and status code. Ephemeral session: no cookies, no cache.
+    static func send(_ req: URLRequest) throws -> (Data, Int) {
         guard let url = req.url, url.scheme == "https", let host = url.host, hosts.contains(host) else {
             throw PlanError("\(Core.displayName): refusing a request to \(req.url?.absoluteString ?? "?")")
         }
@@ -44,19 +61,25 @@ extension PrivilegedAdapter {
     }
 }
 
-/// JumpCloud through System Context Authorization: the agent's root-only key signs the request.
+/// JumpCloud through System Context Authorization: the agent's root-only key signs each request.
 enum JumpCloudRequest: PrivilegedAdapter {
     typealias Core = JumpCloud
     static let hosts: Set<String> = ["console.jumpcloud.com", "console.eu.jumpcloud.com"]
 
-    static func perform(_ op: String) throws -> DeviceRecord {
+    /// The agent's identity: its systemKey, console and signing key.
+    private struct Agent {
+        let systemKey: String
+        let console: String
+        let key: SecKey
+    }
+
+    private static func agent() throws -> Agent {
         guard let conf = FileManager.default.contents(atPath: JumpCloud.configPath) else {
             throw PlanError("can't read \(JumpCloud.configPath)")
         }
         guard let (systemKey, console) = JumpCloud.parseConfig(conf) else {
             throw PlanError("\(JumpCloud.configPath) has no systemKey; is the agent enrolled?")
         }
-        guard let path = JumpCloud.path(for: op, systemKey: systemKey) else { throw PlanError("unknown operation \(op)") }
         guard let pem = (try? String(contentsOfFile: JumpCloud.keyPath, encoding: .utf8)),
               let der = JumpCloud.pkcs1DER(fromPEM: pem) else { throw PlanError("can't read the agent key \(JumpCloud.keyPath)") }
         var error: Unmanaged<CFError>?
@@ -64,25 +87,58 @@ enum JumpCloudRequest: PrivilegedAdapter {
         guard let key = SecKeyCreateWithData(der as CFData, attrs as CFDictionary, &error) else {
             throw PlanError("the agent key isn't a usable RSA key")
         }
+        return Agent(systemKey: systemKey, console: console, key: key)
+    }
+
+    /// A signed request to the agent's own system record; the reply's body, or an error for anything but 200.
+    private static func signed(_ method: String, _ agent: Agent, body: Data? = nil) throws -> Data {
+        let path = "/api/systems/\(agent.systemKey)"
         let date = JumpCloud.httpDate(Date())
-        let toSign = Data(JumpCloud.signingString(method: "GET", path: path, date: date).utf8)
-        guard let sig = SecKeyCreateSignature(key, .rsaSignatureMessagePKCS1v15SHA256, toSign as CFData, &error) as Data? else {
+        var error: Unmanaged<CFError>?
+        let toSign = Data(JumpCloud.signingString(method: method, path: path, date: date).utf8)
+        guard let sig = SecKeyCreateSignature(agent.key, .rsaSignatureMessagePKCS1v15SHA256, toSign as CFData, &error) as Data? else {
             throw PlanError("signing failed")
         }
-        guard let url = URL(string: console + path) else { throw PlanError("bad URL") }
+        guard let url = URL(string: agent.console + path) else { throw PlanError("bad URL") }
         var req = URLRequest(url: url, timeoutInterval: 30)
-        req.httpMethod = "GET"
+        req.httpMethod = method
         req.setValue(date, forHTTPHeaderField: "Date")
-        req.setValue(JumpCloud.authorization(systemKey: systemKey, signatureBase64: sig.base64EncodedString()), forHTTPHeaderField: "Authorization")
+        req.setValue(JumpCloud.authorization(systemKey: agent.systemKey, signatureBase64: sig.base64EncodedString()),
+                     forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-
-        let (body, status) = try get(req)
+        req.httpBody = body
+        let (reply, status) = try send(req)
         guard status == 200 else {
-            throw PlanError("JumpCloud answered HTTP \(status)" + (status == 401 ? " (the device signature was refused)" : ""))
+            let hint = status == 401 ? " (the device signature was refused)"
+                : status == 403 && method != "GET" ? " (JumpCloud doesn't let a device change this)" : ""
+            throw PlanError("JumpCloud answered HTTP \(status) to \(method)\(hint)")
         }
+        return reply
+    }
+
+    static func perform(_ op: String) throws -> DeviceRecord {
+        guard op == "deviceRecord" else { throw PlanError("unknown operation \(op)") }
+        let body = try signed("GET", try agent())
         guard let record = JumpCloud.parseSystem(body) else { throw PlanError("JumpCloud's reply had no system record") }
         return record
+    }
+
+    /// Reads the record, replaces Farrier's attributes and keeps all others, writes it, and reads it back: JumpCloud
+    /// may accept a field a device isn't allowed to change without storing it.
+    static func report(_ report: MgmtReport.Report) throws -> String {
+        let agent = try agent()
+        let current = try signed("GET", agent)
+        guard let body = JumpCloud.reportBody(currentSystemJSON: current, report: report) else {
+            throw PlanError("JumpCloud's record has attributes Farrier can't read; nothing was written")
+        }
+        let put = try signed("PUT", agent, body: body)
+        if !JumpCloud.holds(put, report: report) {
+            guard JumpCloud.holds(try signed("GET", agent), report: report) else {
+                throw PlanError("JumpCloud accepted the change but didn't store the attributes; System Context may not allow it")
+            }
+        }
+        return report.attributes.map { "\($0.name)=\($0.value)" }.joined(separator: " ")
     }
 }
 
