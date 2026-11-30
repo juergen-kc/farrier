@@ -372,11 +372,11 @@ struct SnapshotCommand: ParsableCommand {
 struct UpdatesCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "updates",
-        abstract: "List pending updates: macOS, Homebrew, App Store. Read-only.",
+        abstract: "List pending updates: macOS, Homebrew, App Store, and apps that update with Sparkle. Read-only.",
         discussion: "macOS asks Apple's servers and can take a minute. Homebrew uses its local index (run `brew update` first for the latest). App Store updates need `mas`."
     )
 
-    @Option(name: .customLong("source"), help: "Only this source (repeatable): macos, homebrew, appStore.") var sources: [String] = []
+    @Option(name: .customLong("source"), help: "Only this source (repeatable): macos, homebrew, appStore, apps.") var sources: [String] = []
     @Flag(help: "Output JSON.") var json = false
 
     func run() throws {
@@ -387,8 +387,9 @@ struct UpdatesCommand: ParsableCommand {
         }
         if json { try Output.json(r); return }
         let titles = ["macos": "macOS", "security": "Security responses", "other": "Other Apple software",
-                      "homebrew": "Homebrew formulae", "homebrewCask": "Homebrew casks", "appStore": "App Store"]
-        for source in ["macos", "security", "other", "appStore", "homebrewCask", "homebrew"] {
+                      "homebrew": "Homebrew formulae", "homebrewCask": "Homebrew casks", "appStore": "App Store",
+                      "apps": "Apps (Sparkle)"]
+        for source in ["macos", "security", "other", "appStore", "apps", "homebrewCask", "homebrew"] {
             let items = r.updates.filter { $0.source == source }
             guard !items.isEmpty else { continue }
             print("\(titles[source] ?? source) (\(items.count))")
