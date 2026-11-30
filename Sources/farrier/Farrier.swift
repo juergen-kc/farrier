@@ -13,7 +13,7 @@ struct Farrier: AsyncParsableCommand {
         abstract: "Keep your Mac sound: hygiene, posture, drift, patching and debugging.",
         discussion: "v0.1: rule packs, fact collection, posture evaluation, the privileged helper, and plan → approve → apply for the first fix (firewall). `farrier mcp` serves the same over MCP (stdio).",
         version: version,
-        subcommands: [Posture.self, InventoryCommand.self, SnapshotCommand.self, DebugCommand.self, UpdatesCommand.self, DiskUsageCommand.self, CleanupCommand.self, Facts.self, Rules.self, PlanCommand.self, Apply.self, Undo.self, Restore.self, QuarantineCommand.self, Setup.self, ExceptionsCommand.self, JournalCommand.self, Helper.self, MCPCommand.self, Uninstall.self]
+        subcommands: [Posture.self, InventoryCommand.self, SnapshotCommand.self, DebugCommand.self, UpdatesCommand.self, AdapterCommand.self, DiskUsageCommand.self, CleanupCommand.self, Facts.self, Rules.self, PlanCommand.self, Apply.self, Undo.self, Restore.self, QuarantineCommand.self, Setup.self, ExceptionsCommand.self, JournalCommand.self, Helper.self, MCPCommand.self, Uninstall.self]
     )
 }
 
@@ -972,5 +972,58 @@ enum Output {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         print(String(decoding: try encoder.encode(value), as: UTF8.self))
+    }
+}
+
+struct AdapterCommand: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "adapter",
+        abstract: "Compare this Mac with its management plane (JumpCloud).",
+        discussion: "Read-only. The helper asks JumpCloud for this Mac's record, signed with the JumpCloud agent's device key; no admin API key is needed.",
+        subcommands: [Status.self, Compare.self]
+    )
+
+    struct Status: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Is the JumpCloud agent here, and what does JumpCloud have on record?")
+        @Flag(help: "Output JSON.") var json = false
+        @OptionGroup var redaction: RedactOption
+
+        func run() throws {
+            redaction.apply()
+            let s = Operations.mgmtStatus(FarrierContext.live(actor: "cli"))
+            if json { try Output.json(s); return }
+            guard s.presence.installed else { print(s.presence.detail ?? "no management agent"); return }
+            print("JumpCloud agent: installed")
+            if let e = s.error { print("record: unavailable (\(e))"); throw ExitCode(1) }
+            guard let r = s.record else { return }
+            print("system id:     \(r.id)")
+            if let v = r.displayName { print("display name:  \(v)") }
+            if let v = r.hostname { print("hostname:      \(v)") }
+            if r.os != nil || r.version != nil { print("os:            \([r.os, r.version].compactMap { $0 }.joined(separator: " "))") }
+            if let v = r.agentVersion { print("agent version: \(v)") }
+            if let v = r.lastContact { print("last contact:  \(v)") }
+            if let v = r.active { print("active:        \(v ? "yes" : "no")") }
+            if let v = r.fileVault {
+                print("FileVault:     \(v ? "on" : "off")\(r.fileVaultKeyEscrowed.map { $0 ? ", recovery key escrowed" : ", recovery key NOT escrowed" } ?? "")")
+            }
+        }
+    }
+
+    struct Compare: ParsableCommand {
+        static let configuration = CommandConfiguration(abstract: "Where this Mac's facts and JumpCloud's record disagree.")
+        @Flag(help: "Output JSON.") var json = false
+        @OptionGroup var redaction: RedactOption
+
+        func run() throws {
+            redaction.apply()
+            let c = try DebugCommand.run { try Operations.mgmtCompare(FarrierContext.live(actor: "cli")) }
+            if json { try Output.json(c); return }
+            for i in c.items {
+                let mark = i.agree.map { $0 ? "ok  " : "DIFF" } ?? "?   "
+                print("\(mark) \(i.check): this Mac \(i.local ?? "-"), JumpCloud \(i.remote ?? "-")")
+                if let n = i.note { print("     \(n)") }
+            }
+            for n in c.notes { print("note: \(n)") }
+        }
     }
 }

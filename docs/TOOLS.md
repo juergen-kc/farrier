@@ -2,7 +2,7 @@
 
 > Status: design draft. Names and schemas may change before v0.1. **Implemented so far** (`farrier mcp`):
 > `farrier_status`, `facts_collect`, `posture_check`, `posture_explain`, `posture_plan_remediation`, `plan_show`,
-> `apply_plan`, `plan_undo`, `inventory`, `cleanup_scan`, `snapshot_create`, `snapshot_list`, `snapshot_diff`, `log_query`, `power_history`, `crash_reports`, `network_diagnose`, `process_snapshot`, `sysdiagnose_summarize`, `updates_list`, `updates_plan`, `disk_usage`, `cleanup_plan`, `quarantine_list`, `quarantine_restore`, `quarantine_plan_expiry`, `journal_recent`, `exceptions_list`, `posture_plan_exception`, and the `security-checkup`
+> `apply_plan`, `plan_undo`, `inventory`, `cleanup_scan`, `snapshot_create`, `snapshot_list`, `snapshot_diff`, `log_query`, `power_history`, `crash_reports`, `network_diagnose`, `process_snapshot`, `sysdiagnose_summarize`, `updates_list`, `updates_plan`, `mgmt_status`, `mgmt_compare`, `disk_usage`, `cleanup_plan`, `quarantine_list`, `quarantine_restore`, `quarantine_plan_expiry`, `journal_recent`, `exceptions_list`, `posture_plan_exception`, and the `security-checkup`
 > prompt.
 > `farrier_status`, `facts_collect`, `journal_recent`, `cleanup_scan` and the two exception tools are additions to this catalog.
 
@@ -79,9 +79,9 @@ with on-device approval for T3 and T4.
 
 | Tool | Tier | Description |
 |---|---|---|
-| `mgmt_status` | T1 (network) | Which management platforms the device is enrolled in, and the adapter state. |
-| `mgmt_compare` | T1 (network) | Compare local posture with the management plane's view. |
-| `mgmt_report_plan` | T0 | Plan a write-back of findings to the management plane (applied as T4). |
+| `mgmt_status` | T1 (network) | Implemented for JumpCloud (`farrier adapter status`). Whether the agent is installed (its LaunchDaemon or `/opt/jc`), and if so JumpCloud's record of this Mac: display name, hostname, macOS version, agent version, last contact, active, FileVault and whether its recovery key is escrowed. The helper makes the request (`adapterRequest`), signed with the agent's root-only device key. |
+| `mgmt_compare` | T1 (network) | Implemented for JumpCloud (`farrier adapter compare`). This Mac's facts against JumpCloud's record: macOS version (`os.version`), FileVault (`filevault.status`), hostname, and whether the agent checked in within a day. Each check agrees, disagrees, or is unknown when one side has no value. |
+| `mgmt_report_plan` | T0 | Not yet implemented. Plan a write-back of findings to the management plane (applied as T4). |
 
 ## Resources
 

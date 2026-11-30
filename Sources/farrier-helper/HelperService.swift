@@ -306,6 +306,18 @@ extension HelperService {
         }
     }
 
+    func adapterRequest(adapter: String, op: String, clientVersion: String, reply: @escaping (Data) -> Void) {
+        if let refusal = gate(clientVersion, "adapterRequest") {
+            return reply(HelperWire.encode(AdapterReply(record: nil, error: refusal)))
+        }
+        helperLog("adapterRequest \(adapter) \(op)")
+        do {
+            reply(HelperWire.encode(AdapterReply(record: try AdapterRequest.run(adapter: adapter, op: op), error: nil)))
+        } catch {
+            reply(HelperWire.encode(AdapterReply(record: nil, error: "\(error)")))
+        }
+    }
+
     func listSystemQuarantine(clientVersion: String, reply: @escaping (Data) -> Void) {
         if let refusal = gate(clientVersion, "listSystemQuarantine") {
             return reply(HelperWire.encode(SystemQuarantineReply(manifests: nil, error: refusal)))
