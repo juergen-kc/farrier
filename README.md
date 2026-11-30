@@ -172,6 +172,7 @@ farrier explain wake --since 24h     # debugging runbook
 - [Threat model](docs/THREAT_MODEL.md): what we defend against, and what we don't
 - [MCP tools](docs/TOOLS.md): the tool catalog, with tiers and annotations
 - [Rule packs](docs/RULE_PACKS.md): format for cleanup and posture rules
+- [Management adapters](docs/ADAPTERS.md): writing an adapter for a management plane
 - [Roadmap](docs/ROADMAP.md)
 - [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
 

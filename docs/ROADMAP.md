@@ -220,7 +220,9 @@ Done so far: `updates_list` (`farrier updates`) for macOS, Homebrew, the App Sto
 `updates_plan` (`farrier plan updates`): Homebrew and App Store updates applied; macOS and Sparkle apps explained.
 `mgmt_status` and `mgmt_compare` (`farrier adapter status|compare`): JumpCloud's record of this Mac, fetched by the helper
 with the agent's device key, compared with local facts.
-Next: JumpCloud write-back (`mgmt_report_plan`, T4) and the adapter SDK.
+The adapter SDK: `ManagementAdapter` / `PrivilegedAdapter`, a registry, the standard comparison, and the contributor
+guide (docs/ADAPTERS.md).
+Next: JumpCloud write-back (`mgmt_report_plan`, T4).
 
 - `updates_list` and `updates_plan` across macOS, Homebrew, the App Store, and third-party apps
 - JumpCloud adapter: status, compare, and optional write-back of findings

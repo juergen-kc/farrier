@@ -79,8 +79,8 @@ with on-device approval for T3 and T4.
 
 | Tool | Tier | Description |
 |---|---|---|
-| `mgmt_status` | T1 (network) | Implemented for JumpCloud (`farrier adapter status`). Whether the agent is installed (its LaunchDaemon or `/opt/jc`), and if so JumpCloud's record of this Mac: display name, hostname, macOS version, agent version, last contact, active, FileVault and whether its recovery key is escrowed. The helper makes the request (`adapterRequest`), signed with the agent's root-only device key. |
-| `mgmt_compare` | T1 (network) | Implemented for JumpCloud (`farrier adapter compare`). This Mac's facts against JumpCloud's record: macOS version (`os.version`), FileVault (`filevault.status`), hostname, and whether the agent checked in within a day. Each check agrees, disagrees, or is unknown when one side has no value. |
+| `mgmt_status` | T1 (network) | Implemented for JumpCloud (`farrier adapter status`). For each registered adapter (docs/ADAPTERS.md), in `adapters`: whether the agent is installed (its LaunchDaemon or `/opt/jc`), and if so JumpCloud's record of this Mac: display name, hostname, macOS version, agent version, last contact, active, FileVault and whether its recovery key is escrowed. The helper makes the request (`adapterRequest`), signed with the agent's root-only device key. |
+| `mgmt_compare` | T1 (network) | Implemented for JumpCloud (`farrier adapter compare [--adapter ID]`). `adapter` picks the adapter; by default the only one installed. This Mac's facts against the record (`DeviceComparison.standard`): macOS version (`os.version`), FileVault (`filevault.status`), hostname, and whether the agent checked in within a day. Each check agrees, disagrees, or is unknown when one side has no value. |
 | `mgmt_report_plan` | T0 | Not yet implemented. Plan a write-back of findings to the management plane (applied as T4). |
 
 ## Resources

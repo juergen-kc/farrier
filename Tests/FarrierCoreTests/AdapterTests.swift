@@ -122,25 +122,64 @@ import Testing
             plans: PlanStore(directory: dir.appendingPathComponent("plans")),
             journal: Journal(url: dir.appendingPathComponent("j.jsonl")),
             host: { "H" }, applyThroughHelper: { _ in throw OperationError("none") }, actor: "mcp:test")
-        ctx.adapterPresence = { AdapterPresence(adapter: "jumpcloud", installed: true, detail: nil) }
-        ctx.adapterRecord = { try #require(JumpCloud.parseSystem(Data(Self.systemJSON.utf8))) }
+        ctx.adapterPresences = { [AdapterPresence(adapter: "jumpcloud", installed: true, detail: nil)] }
+        var asked: [String] = []
+        ctx.adapterRecord = { id in asked.append(id); return try #require(JumpCloud.parseSystem(Data(Self.systemJSON.utf8))) }
         ctx.localHostnames = { ["jmbp.local"] }
         let s = ToolCatalog.call("mgmt_status", arguments: [:], context: ctx)
         #expect(s.isError != true)
-        #expect(s.structuredContent?.objectValue?["record"]?.objectValue?["agentVersion"]?.stringValue == "1.180.0")
+        let first = s.structuredContent?.objectValue?["adapters"]?.arrayValue?.first?.objectValue
+        #expect(first?["record"]?.objectValue?["agentVersion"]?.stringValue == "1.180.0")
         let c = ToolCatalog.call("mgmt_compare", arguments: [:], context: ctx)
         #expect(c.isError != true && c.structuredContent?.objectValue?["items"]?.arrayValue?.count == 4)
+        #expect(asked == ["jumpcloud", "jumpcloud"])
+        #expect(ToolCatalog.call("mgmt_compare", arguments: ["adapter": .string("jumpcloud")], context: ctx).isError != true)
+        #expect(ToolCatalog.call("mgmt_compare", arguments: ["adapter": .string("jamf")], context: ctx).isError == true)
 
         // The helper failing: status says why, compare is an error.
-        ctx.adapterRecord = { throw OperationError("HTTP 401") }
-        let failed = Operations.mgmtStatus(ctx)
+        ctx.adapterRecord = { _ in throw OperationError("HTTP 401") }
+        let failed = Operations.mgmtStatus(ctx).adapters[0]
         #expect(failed.record == nil && failed.error == "HTTP 401")
         #expect(ToolCatalog.call("mgmt_compare", arguments: [:], context: ctx).isError == true)
 
         // Not enrolled: status answers, compare is an error, and the helper isn't asked.
-        ctx.adapterPresence = { JumpCloud.detect(fileExists: { _ in false }) }
-        ctx.adapterRecord = { Issue.record("asked the helper"); throw OperationError("x") }
-        #expect(Operations.mgmtStatus(ctx).presence.installed == false)
+        ctx.adapterPresences = { [JumpCloud.detect(fileExists: { _ in false })] }
+        ctx.adapterRecord = { _ in Issue.record("asked the helper"); throw OperationError("x") }
+        #expect(Operations.mgmtStatus(ctx).adapters.map(\.presence.installed) == [false])
         #expect(ToolCatalog.call("mgmt_compare", arguments: [:], context: ctx).isError == true)
+
+        // Two agents installed: compare needs to be told which.
+        ctx.adapterPresences = { [AdapterPresence(adapter: "jumpcloud", installed: true, detail: nil),
+                                  AdapterPresence(adapter: "other", installed: true, detail: nil)] }
+        ctx.adapterRecord = { _ in try #require(JumpCloud.parseSystem(Data(Self.systemJSON.utf8))) }
+        let both = ToolCatalog.call("mgmt_compare", arguments: [:], context: ctx)
+        #expect(both.isError == true)
+        #expect(ToolCatalog.call("mgmt_compare", arguments: ["adapter": .string("jumpcloud")], context: ctx).isError != true)
+    }
+
+    @Test func registry() {
+        #expect(ManagementAdapters.all.map { $0.id } == ["jumpcloud"])
+        #expect(ManagementAdapters.adapter("jumpcloud")?.displayName == "JumpCloud")
+        #expect(ManagementAdapters.adapter("nope") == nil)
+        // Ids are short, lowercase and unique; every adapter has at least deviceRecord.
+        let ids = ManagementAdapters.all.map { $0.id }
+        #expect(Set(ids).count == ids.count)
+        for a in ManagementAdapters.all {
+            #expect(a.id.allSatisfy { $0.isLowercase || $0.isNumber || $0 == "-" })
+            #expect(a.operations.contains("deviceRecord"))
+        }
+    }
+
+    @Test func standardComparisonNamesTheAdapter() {
+        let r = DeviceRecord(id: "x", hostname: "a", version: "14.0", lastContact: "2026-11-01T00:00:00Z", active: false,
+                             fileVault: true, fileVaultKeyEscrowed: false)
+        let c = DeviceComparison.standard(r, adapter: "acme", name: "Acme MDM", facts: ["os.version": .string("15.1")],
+                                          hostnames: ["b"], now: ISO8601DateFormatter().date(from: "2026-11-30T00:00:00Z")!,
+                                          staleAfterHours: 48)
+        #expect(c.adapter == "acme")
+        #expect(c.items.first { $0.check == "macOS version" }?.note?.hasPrefix("Acme MDM's record") == true)
+        #expect(c.items.first { $0.check == "FileVault" }?.note == "Acme MDM has no FileVault recovery key for this Mac")
+        #expect(c.items.first { $0.check == "agent last contact" }?.note == "Acme MDM hasn't heard from this Mac for 29 day(s)")
+        #expect(c.notes == ["Acme MDM shows this Mac as inactive"])
     }
 }

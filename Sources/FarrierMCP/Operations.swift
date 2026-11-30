@@ -78,11 +78,12 @@ public struct FarrierContext {
         throw OperationError("sysdiagnose needs macOS and Farrier.app's helper")
         #endif
     }
-    /// Management adapters: whether the JumpCloud agent is installed, and its record of this Mac (through the helper).
-    public var adapterPresence: () -> AdapterPresence = { JumpCloud.detect() }
-    public var adapterRecord: () throws -> DeviceRecord = {
+    /// Management adapters (docs/ADAPTERS.md): which agents are installed, and an adapter's record of this Mac,
+    /// fetched by the helper.
+    public var adapterPresences: () -> [AdapterPresence] = { ManagementAdapters.all.map { $0.detect() } }
+    public var adapterRecord: (String) throws -> DeviceRecord = { id in
         #if os(macOS)
-        return try HelperClient.adapterRequest(adapter: JumpCloud.id, op: "deviceRecord")
+        return try HelperClient.adapterRequest(adapter: id, op: "deviceRecord")
         #else
         throw OperationError("management adapters need macOS and Farrier.app's helper")
         #endif
@@ -523,22 +524,42 @@ public enum Operations {
 
     // MARK: Management adapters
 
-    /// Whether the JumpCloud agent is installed and, if so, JumpCloud's record of this Mac. Read-only.
-    public static func mgmtStatus(_ ctx: FarrierContext) -> AdapterStatus {
-        let presence = ctx.adapterPresence()
-        guard presence.installed else { return AdapterStatus(presence: presence, record: nil, error: nil) }
-        do { return AdapterStatus(presence: presence, record: try ctx.adapterRecord(), error: nil) } catch {
-            return AdapterStatus(presence: presence, record: nil, error: "\(error)")
-        }
+    /// For each registered adapter: whether its agent is installed and, if so, its record of this Mac. Read-only.
+    public static func mgmtStatus(_ ctx: FarrierContext) -> MgmtStatusOutput {
+        MgmtStatusOutput(adapters: ctx.adapterPresences().map { presence in
+            guard presence.installed else { return AdapterStatus(presence: presence, record: nil, error: nil) }
+            do { return AdapterStatus(presence: presence, record: try ctx.adapterRecord(presence.adapter), error: nil) } catch {
+                return AdapterStatus(presence: presence, record: nil, error: "\(error)")
+            }
+        })
     }
 
-    /// This Mac's facts against JumpCloud's record: macOS version, FileVault, hostname, when the agent last checked in.
-    public static func mgmtCompare(_ ctx: FarrierContext) throws -> AdapterComparison {
-        let presence = ctx.adapterPresence()
-        guard presence.installed else { throw OperationError(presence.detail ?? "no management agent on this Mac") }
+    /// This Mac's facts against a management plane's record: macOS version, FileVault, hostname, last check-in.
+    /// `adapter`: which one; by default the only one whose agent is installed.
+    public static func mgmtCompare(_ ctx: FarrierContext, adapter: String? = nil) throws -> AdapterComparison {
+        let presences = ctx.adapterPresences()
+        let presence: AdapterPresence
+        if let adapter {
+            guard let p = presences.first(where: { $0.adapter == adapter }) else {
+                throw OperationError("unknown adapter \(adapter); known: \(presences.map(\.adapter).joined(separator: ", "))")
+            }
+            guard p.installed else { throw OperationError(p.detail ?? "\(adapter)'s agent isn't installed on this Mac") }
+            presence = p
+        } else {
+            let installed = presences.filter(\.installed)
+            guard let only = installed.first else {
+                throw OperationError(presences.count == 1 ? (presences[0].detail ?? "no management agent on this Mac")
+                                     : "no management agent on this Mac (checked \(presences.map(\.adapter).joined(separator: ", ")))")
+            }
+            guard installed.count == 1 else {
+                throw OperationError("several management agents are installed (\(installed.map(\.adapter).joined(separator: ", "))); name one with `adapter`")
+            }
+            presence = only
+        }
+        guard let type = ManagementAdapters.adapter(presence.adapter) else { throw OperationError("unknown adapter \(presence.adapter)") }
         let record: DeviceRecord
-        do { record = try ctx.adapterRecord() } catch { throw OperationError("can't get JumpCloud's record: \(error)") }
-        return JumpCloud.compare(record, facts: ctx.collectFacts().facts, hostnames: ctx.localHostnames())
+        do { record = try ctx.adapterRecord(type.id) } catch { throw OperationError("can't get \(type.displayName)'s record: \(error)") }
+        return type.compare(record, facts: ctx.collectFacts().facts, hostnames: ctx.localHostnames(), now: Date())
     }
 
     // MARK: Updates

@@ -6,7 +6,8 @@ Thanks for helping. There are three main ways to contribute, from easiest to har
    See [docs/RULE_PACKS.md](docs/RULE_PACKS.md).
 2. **Fixtures.** Capture Apple CLI output from a macOS version or configuration we don't cover yet
    (`scripts/capture-fixtures.sh`, planned). Parsers live or die by these fixtures.
-3. **Code.** Collectors, tools, adapters, and the helper.
+3. **Code.** Collectors, tools, adapters, and the helper. To connect Farrier to a management plane (Jamf, Kandji,
+   Intune, Fleet, …), see [docs/ADAPTERS.md](docs/ADAPTERS.md).
 
 ## Ground rules
 
