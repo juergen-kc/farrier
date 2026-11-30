@@ -2,7 +2,7 @@ import Foundation
 
 /// One pending update.
 public struct PendingUpdate: Codable, Sendable, Equatable {
-    /// macos, security, appStore, homebrew, homebrewCask, other
+    /// macos, security, appStore, homebrew, homebrewCask, apps (Sparkle), other
     public let source: String
     public let name: String
     public let installed: String?
@@ -15,6 +15,8 @@ public struct PendingUpdate: Codable, Sendable, Equatable {
     public var sizeBytes: Int64?
     /// Homebrew: pinned, so `brew upgrade` leaves it.
     public var pinned: Bool?
+    /// Sparkle apps: the feed checked.
+    public var feed: String?
 }
 
 public struct UpdatesReport: Codable, Sendable {
@@ -101,7 +103,7 @@ public enum UpdateParsers {
 }
 
 public enum UpdatesCollector {
-    public static let sources = ["macos", "homebrew", "appStore"]
+    public static let sources = ["macos", "homebrew", "appStore", "apps"]
 
     static func firstExisting(_ paths: [String]) -> String? { paths.first { FileManager.default.isExecutableFile(atPath: $0) } }
 
@@ -111,7 +113,10 @@ public enum UpdatesCollector {
     public static func run(only: Set<String>? = nil, runner: CommandRunning = ProcessRunner(),
                            userRunner: CommandRunning? = nil,
                            brewPaths: [String] = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"],
-                           masPaths: [String] = ["/opt/homebrew/bin/mas", "/usr/local/bin/mas"]) -> UpdatesReport {
+                           masPaths: [String] = ["/opt/homebrew/bin/mas", "/usr/local/bin/mas"],
+                           appFolders: [String] = ["/Applications", FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path],
+                           fetch: @escaping @Sendable (URL) -> Result<Data, PlanError> = { SparkleUpdates.fetch($0) },
+                           osVersion: String = SparkleUpdates.osVersion) -> UpdatesReport {
         let userRunner = userRunner ?? (runner is ProcessRunner ? ProcessRunner.forUserTools() : runner)
         var updates: [PendingUpdate] = []
         var status: [UpdatesReport.SourceStatus] = []
@@ -158,6 +163,15 @@ public enum UpdatesCollector {
                 status.append(.init(source: "appStore", status: "not installed",
                                     detail: "App Store updates need `mas` (brew install mas), or see the App Store app"))
             }
+        }
+        if want("apps") {
+            let (apps, noFeed) = SparkleUpdates.apps(in: appFolders)
+            let r = SparkleUpdates.check(apps, osVersion: osVersion, fetch: fetch)
+            updates += r.updates
+            var detail = "\(apps.count) app(s) with a Sparkle feed checked"
+            if !r.unchecked.isEmpty { detail += "; not checked: \(r.unchecked.joined(separator: "; "))" }
+            if !noFeed.isEmpty { detail += "; set their feed in code, so not checked: \(noFeed.joined(separator: ", "))" }
+            status.append(.init(source: "apps", status: "checked", detail: detail))
         }
         return UpdatesReport(updates: updates, sources: status)
     }

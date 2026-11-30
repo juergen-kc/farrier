@@ -57,15 +57,15 @@ struct UpdatesTests {
             "/usr/sbin/softwareupdate --list": CommandResult(status: 0, stdout: softwareUpdate),
             "\(brew) outdated --json=v2": CommandResult(status: 0, stdout: brewJSON),
         ])
-        let r = UpdatesCollector.run(runner: runner, brewPaths: [brew], masPaths: ["\(home.root)/bin/mas"])
+        let r = UpdatesCollector.run(runner: runner, brewPaths: [brew], masPaths: ["\(home.root)/bin/mas"], appFolders: [])
         #expect(r.updates.count == 6)
-        #expect(r.sources.map(\.status) == ["checked", "checked", "not installed"])
+        #expect(r.sources.map(\.status) == ["checked", "checked", "not installed", "checked"])
         #expect(r.sources[2].detail?.contains("mas") == true)
         let only = UpdatesCollector.run(only: ["homebrew"], runner: runner, brewPaths: [brew], masPaths: [])
         #expect(only.sources.map(\.source) == ["homebrew"] && only.updates.count == 3)
         // softwareupdate failing doesn't hide the others.
         let failing = UpdatesCollector.run(runner: RecordedRunner(["\(brew) outdated --json=v2": CommandResult(status: 0, stdout: brewJSON)]),
-                                           brewPaths: [brew], masPaths: [])
+                                           brewPaths: [brew], masPaths: [], appFolders: [])
         #expect(failing.sources[0].status == "failed" && failing.updates.count == 3)
         // A non-zero exit with valid JSON still counts; a real failure says brew's own reason.
         let nonzero = UpdatesCollector.run(only: ["homebrew"], runner: RecordedRunner([
@@ -83,6 +83,67 @@ struct UpdatesTests {
         // The environment actually reaches the command (and LANG=C stays).
         let out = ProcessRunner(extraEnvironment: ["HOME": "/tmp/farrier-home"]).run("/usr/bin/env", [], timeout: 5)?.stdout ?? ""
         #expect(out.contains("HOME=/tmp/farrier-home") && out.contains("LANG=C"))
+    }
+
+    @Test func sparkleVersionsCompareLikeSparkle() {
+        #expect(SparkleVersion.compare("1.10", "1.9") > 0)
+        #expect(SparkleVersion.compare("2.0", "2.0.0") == 0)
+        #expect(SparkleVersion.compare("1.0b2", "1.0b10") < 0)
+        #expect(SparkleVersion.compare("1.0", "1.0b1") > 0)
+        #expect(SparkleVersion.compare("1234", "1233") > 0)
+    }
+
+    @Test func appcastsAreParsedAndTheNewestInstallableIsChosen() throws {
+        let feed = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+          <channel>
+            <item><title>3.0 beta</title><sparkle:channel>beta</sparkle:channel>
+              <enclosure url="https://x/3.zip" sparkle:version="300" sparkle:shortVersionString="3.0b1"/></item>
+            <item><title>2.5</title><sparkle:minimumSystemVersion>99.0</sparkle:minimumSystemVersion>
+              <enclosure url="https://x/25.zip" sparkle:version="250" sparkle:shortVersionString="2.5"/></item>
+            <item><title>2.1</title><sparkle:version>210</sparkle:version><sparkle:shortVersionString>2.1</sparkle:shortVersionString>
+              <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion><enclosure url="https://x/21.zip"/></item>
+            <item><title>2.0</title><enclosure url="https://x/20.zip" sparkle:version="200" sparkle:shortVersionString="2.0"/></item>
+          </channel>
+        </rss>
+        """
+        let items = try #require(AppcastParser.parse(Data(feed.utf8)))
+        #expect(items.count == 4 && items[0].channel == "beta" && items[2].build == "210")
+        // Not the beta channel, not one needing macOS 99: 2.1.
+        #expect(SparkleUpdates.newest(items, osVersion: "27.2.1")?.version == "2.1")
+        #expect(AppcastParser.parse(Data("not xml <".utf8)) == nil)
+
+        // A fake /Applications: one Sparkle app (outdated), one up to date, one App Store app, one with the feed in code.
+        let home = FakeHome()
+        func app(_ name: String, _ info: [String: Any], extra: [String] = []) throws {
+            let dir = "\(home.root)/Applications/\(name).app/Contents"
+            try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: URL(fileURLWithPath: "\(dir)/Info.plist"))
+            for e in extra { try FileManager.default.createDirectory(atPath: "\(dir)/\(e)", withIntermediateDirectories: true) }
+        }
+        try app("Old", ["CFBundleIdentifier": "com.x.old", "CFBundleVersion": "200", "CFBundleShortVersionString": "2.0", "SUFeedURL": "https://x/old.xml"])
+        try app("Current", ["CFBundleIdentifier": "com.x.cur", "CFBundleVersion": "210", "SUFeedURL": "https://x/cur.xml"])
+        try app("Plain", ["CFBundleIdentifier": "com.x.plain", "CFBundleVersion": "1", "SUFeedURL": "http://x/plain.xml"])
+        try app("Store", ["CFBundleIdentifier": "com.x.store", "CFBundleVersion": "1", "SUFeedURL": "https://x/s.xml"], extra: ["_MASReceipt"])
+        try app("Coded", ["CFBundleIdentifier": "com.x.coded", "CFBundleVersion": "1"], extra: ["Frameworks/Sparkle.framework"])
+        let (apps, noFeed) = SparkleUpdates.apps(in: ["\(home.root)/Applications", "\(home.root)/missing"])
+        #expect(apps.map(\.name) == ["Current", "Old", "Plain"] && noFeed == ["Coded"])
+
+        let data = Data(feed.utf8)
+        let fetch: @Sendable (URL) -> Result<Data, PlanError> = { url in
+            url.scheme == "https" ? .success(data) : .failure(PlanError("insecure feed (http), not checked"))
+        }
+        let r = SparkleUpdates.check(apps, osVersion: "27.2.1", fetch: fetch)
+        #expect(r.updates.map(\.name) == ["Old"])
+        #expect(r.updates.first?.installed == "2.0" && r.updates.first?.available == "2.1" && r.updates.first?.source == "apps")
+        #expect(r.unchecked == ["Plain: insecure feed (http), not checked"])
+        // The real fetcher refuses http before any request.
+        if case .failure(let e) = SparkleUpdates.fetch(URL(string: "http://example.com/feed.xml")!) { #expect(e.description.contains("insecure")) }
+        else { Issue.record("http was fetched") }
+
+        let report = UpdatesCollector.run(only: ["apps"], appFolders: ["\(home.root)/Applications"], fetch: fetch, osVersion: "27.2.1")
+        #expect(report.updates.count == 1 && report.sources[0].detail?.contains("Coded") == true)
     }
 
     @Test func mcpTool() throws {

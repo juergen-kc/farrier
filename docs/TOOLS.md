@@ -61,7 +61,7 @@ with on-device approval for T3 and T4.
 
 | Tool | Tier | Description |
 |---|---|---|
-| `updates_list` | T0 (network) | Implemented. Pending updates from `softwareupdate --list` (macOS, security responses and other Apple software, with restart and size), `brew outdated --json=v2` (formulae and casks, pinned flagged; from Homebrew's local index) and `mas outdated` (App Store, when `mas` is installed). `sources` limits them; each source says checked, not installed, or failed. Third-party (Sparkle) apps: planned. |
+| `updates_list` | T0 (network) | Implemented. Pending updates from `softwareupdate --list` (macOS, security responses and other Apple software, with restart and size), `brew outdated --json=v2` (formulae and casks, pinned flagged; from Homebrew's local index) and `mas outdated` (App Store, when `mas` is installed). third-party apps that update with Sparkle (`apps`: the `SUFeedURL` appcast in each app's Info.plist, HTTPS only, ≤ 2 MB and 15 s each, 8 at a time; the newest item on the default channel this macOS can run, compared like Sparkle; App Store apps skipped; feeds not checked, or set in code, are named). `sources` limits them; each source says checked, not installed, or failed. |
 | `updates_plan` | T0 | Plan updates. Installing macOS updates on Apple silicon still requires the volume owner. |
 
 ## Debugging
