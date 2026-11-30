@@ -121,6 +121,41 @@ public enum ProcessSampler {
         }
         guard !top.timedOut, top.status == 0 else { throw PlanError("top failed (exit \(top.status))") }
         let swap = runner.run("/usr/sbin/sysctl", ["vm.swapusage"], timeout: 5)?.stdout ?? ""
-        return parse(top: top.stdout, swap: swap, sampleSeconds: seconds, count: count)
+        let snapshot = parse(top: top.stdout, swap: swap, sampleSeconds: seconds, count: count)
+        // top cuts names at 16 characters; ps has the executable's path (never its arguments), whose last part is the name.
+        let pids = Set((snapshot.byCPU + snapshot.byMemory + snapshot.byEnergy).map(\.pid)).sorted()
+        guard !pids.isEmpty,
+              let ps = runner.run("/bin/ps", ["-o", "pid=,comm=", "-p", pids.map(String.init).joined(separator: ",")], timeout: 5) else {
+            return snapshot
+        }
+        return withFullNames(snapshot, names: fullNames(ps.stdout))
+    }
+
+    /// `ps -o pid=,comm=`: `  375 /Applications/Google Chrome.app/…/Google Chrome Helper (Renderer)` → pid: last path part.
+    static func fullNames(_ s: String) -> [Int: String] {
+        var out: [Int: String] = [:]
+        for raw in s.split(separator: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard let space = line.firstIndex(of: " "), let pid = Int(line[..<space]) else { continue }
+            let path = line[space...].trimmingCharacters(in: .whitespaces)
+            let name = (path as NSString).lastPathComponent
+            if !name.isEmpty { out[pid] = String(name.prefix(100)) }
+        }
+        return out
+    }
+
+    /// Keeps top's name unless ps's is longer and starts with it (the same process, not a reused pid).
+    static func withFullNames(_ p: ProcessSnapshot, names: [Int: String]) -> ProcessSnapshot {
+        func fix(_ rows: [ProcessUsage]) -> [ProcessUsage] {
+            rows.map { r in
+                guard let full = names[r.pid], full.count > r.command.count, full.hasPrefix(r.command) else { return r }
+                return ProcessUsage(pid: r.pid, command: full, cpu: r.cpu, memory: r.memory, energy: r.energy)
+            }
+        }
+        return ProcessSnapshot(sampleSeconds: p.sampleSeconds, cpuUser: p.cpuUser, cpuSystem: p.cpuSystem, cpuIdle: p.cpuIdle,
+                               load: p.load, memoryUsed: p.memoryUsed, memoryWired: p.memoryWired,
+                               memoryCompressed: p.memoryCompressed, memoryUnused: p.memoryUnused, swapUsed: p.swapUsed,
+                               swapTotal: p.swapTotal, processCount: p.processCount, byCPU: fix(p.byCPU),
+                               byMemory: fix(p.byMemory), byEnergy: fix(p.byEnergy))
     }
 }

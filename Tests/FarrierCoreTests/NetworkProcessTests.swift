@@ -42,6 +42,17 @@ struct NetworkProcessTests {
         #expect(p.byMemory.map(\.command) == ["Xcode", "Google Chrome Helper (Renderer)"])
         #expect(p.byEnergy.map(\.pid) == [375, 88])                                                 // zero-energy left out
         #expect(!p.byCPU.contains { $0.command == "first sample" })
+        // top cuts names at 16 characters; ps's executable path gives the whole name.
+        let cut = ProcessSampler.parse(top: top.replacingOccurrences(of: "Google Chrome Helper (Renderer)", with: "Google Chrome He"),
+                                       swap: "", sampleSeconds: 2)
+        let names = ProcessSampler.fullNames("""
+          375 /Applications/Google Chrome.app/Contents/Frameworks/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)
+           88 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+          501 /Applications/Other.app/Contents/MacOS/Other
+        """)
+        let full = ProcessSampler.withFullNames(cut, names: names)
+        #expect(full.byEnergy.first?.command == "Google Chrome Helper (Renderer)")
+        #expect(full.byMemory.first { $0.pid == 501 }?.command == "Xcode")   // pid reused by another process: kept
         #expect(ProcessSampler.bytes("12M+") == 12 * 1_048_576 && ProcessSampler.bytes("512B") == 512 && ProcessSampler.bytes("x") == nil)
     }
 
