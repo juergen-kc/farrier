@@ -76,6 +76,14 @@ extension Planner {
 }
 
 public enum UpdateApplier {
+    /// One line for the journal: the tool's `Error:` lines, else its last line (brew and mas print progress first).
+    static func errorSummary(_ output: String) -> String {
+        let lines = output.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let errors = lines.filter { $0.hasPrefix("Error:") }
+        let picked = errors.isEmpty ? Array(lines.suffix(1)) : errors
+        return String(picked.joined(separator: " ").prefix(300))
+    }
+
     /// Applies an update plan as the user: each item must still be pending (a fresh check of its source), then
     /// `brew upgrade [--cask] <name>` or `mas upgrade <id>`, one at a time. Results per item.
     public static func apply(_ plan: Plan, current: UpdatesReport, runner: CommandRunning,
@@ -101,9 +109,7 @@ public enum UpdateApplier {
             guard let tool else { result(.failed, "\(source == "appStore" ? "mas" : "brew") isn't installed"); continue }
             guard let r = runner.run(tool, args, timeout: 1_800) else { result(.failed, "couldn't run \(tool)"); continue }
             if r.timedOut { result(.failed, "took over 30 minutes; stopped"); continue }
-            guard r.status == 0 else {
-                result(.failed, "exit \(r.status): \(r.combined.trimmingCharacters(in: .whitespacesAndNewlines).suffix(300))"); continue
-            }
+            guard r.status == 0 else { result(.failed, "exit \(r.status): \(errorSummary(r.combined))"); continue }
             result(.applied, "updated \([pending.installed, pending.available].compactMap { $0 }.joined(separator: " → "))")
         }
         return results

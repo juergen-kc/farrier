@@ -65,6 +65,10 @@ struct UpdatePlanTests {
         #expect(r.map(\.outcome) == [.refused, .applied, .failed])
         #expect(r[0].detail.contains("no longer pending") && r[1].detail == "updated 0.23.0 → 1.0.15")
         #expect(r[2].detail.contains("not signed in"))
+        // brew's progress before the error is left out, on one line.
+        #expect(UpdateApplier.errorSummary("  0.23.0 -> 1.0.15\n==> Purging files\n\nWarning: Temporary files retained\nError: osaurus: It seems the App source '/Applications/osaurus.app' is not there.\n")
+                == "Error: osaurus: It seems the App source '/Applications/osaurus.app' is not there.")
+        #expect(UpdateApplier.errorSummary("progress\nlast line\n") == "last line")
         // mas missing: that item fails, the others still run.
         #expect(UpdateApplier.apply(plan, current: current, runner: runner, brew: "/brew", mas: nil).last?.detail == "mas isn't installed")
     }
