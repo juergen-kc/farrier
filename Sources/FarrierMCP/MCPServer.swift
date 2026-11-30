@@ -236,6 +236,15 @@ public enum ToolCatalog {
              ]),
              annotations: .init(title: "Diagnose the network", readOnlyHint: true, destructiveHint: false,
                                 idempotentHint: true, openWorldHint: true)),
+        Tool(name: "sysdiagnose_summarize", title: "Summarise a sysdiagnose",
+             description: "Run sysdiagnose through the privileged helper (takes several minutes and uses a lot of CPU; only "
+                 + "when the user asks) and return its key findings: crash, hang and panic reports by process, volumes at "
+                 + "least 90% full, memory pageouts and swapouts, the processes using the most CPU (names only), and "
+                 + "third-party kernel extensions. Only the summary leaves the helper; the sysdiagnose is deleted, or with "
+                 + "`keep` moved to /var/tmp and given to the user to attach to a bug report.",
+             inputSchema: schema(["keep": ["type": "boolean", "description": "Keep the sysdiagnose in /var/tmp for the user"]]),
+             annotations: .init(title: "Summarise a sysdiagnose", readOnlyHint: true, destructiveHint: false,
+                                idempotentHint: false, openWorldHint: false)),
         Tool(name: "posture_check", title: "Check posture",
              description: "Evaluate the posture rules against this Mac. Each finding has a status (pass, fail, unknown), "
                  + "severity, and the flags managed (an MDM profile, declaration or managed preference owns the setting; "
@@ -387,6 +396,8 @@ public enum ToolCatalog {
             case "network_diagnose":
                 return try result(Operations.networkDiagnose(ctx, host: try optionalString(args, "host") ?? "apple.com",
                                                              quality: try optionalBool(args, "quality") ?? false))
+            case "sysdiagnose_summarize":
+                return try result(Operations.sysdiagnose(ctx, keep: try optionalBool(args, "keep") ?? false))
             case "posture_check":
                 return try result(Operations.posture(ctx, ruleIDs: try stringSet(args["ruleIDs"])))
             case "posture_explain":
