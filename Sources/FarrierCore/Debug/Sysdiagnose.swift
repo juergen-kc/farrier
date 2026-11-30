@@ -20,6 +20,8 @@ public struct SysdiagnoseSummary: Codable, Sendable {
     public var topCPU: [CPU]
     /// Loaded kernel extensions that aren't Apple's.
     public var thirdPartyKexts: [String]
+    /// Processes sysdiagnose sampled because they used a lot of CPU (`sample-<pid>-highcpu.txt`).
+    public var highCPUSampled: [String] = []
     /// Where the sysdiagnose was kept (`keep`), else nil: it was deleted.
     public var keptAt: String?
     /// What wasn't found in it.
@@ -43,17 +45,19 @@ public enum SysdiagnoseSummarizer {
         return String(decoding: h.readData(ofLength: max), as: UTF8.self)
     }
 
-    /// `df`: the first token ending in `%` is the capacity; the mount point is what follows the inode columns.
+    /// `df`: the first token ending in `%` is the capacity; the mount point is the first token after it that starts
+    /// with `/` (the inode columns between can be numbers or `-`), to the end. Only volumes people store things on
+    /// count: `/`, the Data volume and `/Volumes/…`; not devfs, automount maps, or read-only images (simulator
+    /// runtimes, cryptexes), which are always full.
     public static func fullVolumes(_ df: String, threshold: Int = 90) -> [SysdiagnoseSummary.Volume] {
         var out: [SysdiagnoseSummary.Volume] = []
         for line in df.split(separator: "\n").dropFirst() {
             let t = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
-            guard let i = t.firstIndex(where: { $0.hasSuffix("%") && Int($0.dropLast()) != nil }), let pct = Int(t[i].dropLast()) else { continue }
-            // With inode columns (iused ifree %iused) the mount starts three later, else right after.
-            let start = (i + 3 < t.count && t[i + 3].hasSuffix("%")) ? i + 4 : i + 1
-            guard start < t.count, pct >= threshold else { continue }
+            guard let fs = t.first, !["devfs", "map"].contains(fs),
+                  let i = t.firstIndex(where: { $0.hasSuffix("%") && Int($0.dropLast()) != nil }), let pct = Int(t[i].dropLast()),
+                  pct >= threshold, let start = t[(i + 1)...].firstIndex(where: { $0.hasPrefix("/") }) else { continue }
             let mount = t[start...].joined(separator: " ")
-            if mount.hasPrefix("/System/Volumes/") && mount != "/System/Volumes/Data" { continue }   // APFS system helpers
+            guard mount == "/" || mount == "/System/Volumes/Data" || mount.hasPrefix("/Volumes/") else { continue }
             out.append(.init(mount: mount, capacityPercent: pct))
         }
         return out
@@ -68,8 +72,22 @@ public enum SysdiagnoseSummarizer {
         return (v("Pageouts"), v("Swapouts"))
     }
 
+    /// The executable in a ps command line, which holds arguments too and paths can contain spaces: the longest
+    /// leading run of words that `exists` (the helper reads the sysdiagnose on the Mac it describes), else the first word.
+    static func executable(_ words: [String], exists: (String) -> Bool) -> String {
+        guard let first = words.first else { return "?" }
+        if first.hasPrefix("/") {
+            for k in stride(from: min(words.count, 12), through: 1, by: -1) {
+                let candidate = words[0..<k].joined(separator: " ")
+                if exists(candidate) { return (candidate as NSString).lastPathComponent }
+            }
+        }
+        return (first as NSString).lastPathComponent
+    }
+
     /// `ps` with a header naming `%CPU` and `COMMAND`/`COMM`: the executable's name only (the column holds arguments).
-    public static func topCPU(_ ps: String, count: Int = 8) -> [SysdiagnoseSummary.CPU] {
+    public static func topCPU(_ ps: String, count: Int = 8,
+                              exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> [SysdiagnoseSummary.CPU] {
         let lines = ps.split(separator: "\n").map(String.init)
         guard let headerAt = lines.firstIndex(where: { $0.contains("%CPU") && ($0.contains("COMMAND") || $0.contains("COMM")) }) else { return [] }
         let header = lines[headerAt].split(separator: " ").map(String.init)
@@ -79,7 +97,7 @@ public enum SysdiagnoseSummarizer {
         for line in lines[(headerAt + 1)...] {
             let t = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
             guard t.count > cmdAt, let cpu = Double(t[cpuAt]) else { continue }
-            let exe = (t[cmdAt] as NSString).lastPathComponent
+            let exe = executable(Array(t[cmdAt...]), exists: exists)
             rows.append(.init(command: String(exe.prefix(60)), cpu: cpu))
         }
         return Array(rows.sorted { $0.cpu > $1.cpu }.prefix(count))
@@ -137,10 +155,26 @@ public enum SysdiagnoseSummarizer {
         let kexts = read(find(root, ["kextstat.txt", "kmutil_showloaded.txt", "kextstat_v.txt"]))
         if kexts == nil { notes.append("no kernel extension list") }
         let (pageouts, swapouts) = vm.map(vmStat) ?? (nil, nil)
-        return SysdiagnoseSummary(seconds: seconds, files: files, bytes: bytes, reports: Array(reports.prefix(20)),
-                                  fullVolumes: df.map { fullVolumes($0) } ?? [], pageouts: pageouts, swapouts: swapouts,
-                                  topCPU: ps.map { topCPU($0) } ?? [], thirdPartyKexts: kexts.map(thirdPartyKexts) ?? [],
-                                  keptAt: nil, notes: notes)
+        var summary = SysdiagnoseSummary(seconds: seconds, files: files, bytes: bytes, reports: Array(reports.prefix(20)),
+                                         fullVolumes: df.map { fullVolumes($0) } ?? [], pageouts: pageouts, swapouts: swapouts,
+                                         topCPU: ps.map { topCPU($0) } ?? [], thirdPartyKexts: kexts.map(thirdPartyKexts) ?? [],
+                                         keptAt: nil, notes: notes)
+        summary.highCPUSampled = highCPUSamples(root)
+        return summary
+    }
+
+    /// `sample-<pid>-highcpu.txt` files start with `Process:         name [pid]`.
+    static func highCPUSamples(_ root: String) -> [String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []
+        var out: [String] = []
+        for name in names.sorted() where name.hasPrefix("sample-") && name.hasSuffix("-highcpu.txt") {
+            guard let text = read("\(root)/\(name)", max: 4_096),
+                  let line = text.split(separator: "\n").first(where: { $0.hasPrefix("Process:") }) else { continue }
+            var p = line.dropFirst("Process:".count).trimmingCharacters(in: .whitespaces)
+            if let bracket = p.range(of: " [") { p = String(p[..<bracket.lowerBound]) }
+            if !p.isEmpty { out.append(String(p.prefix(80))) }
+        }
+        return out
     }
 
     /// `sysdiagnose` without the archive (a folder to read), no UI, into `dir` under `name`.

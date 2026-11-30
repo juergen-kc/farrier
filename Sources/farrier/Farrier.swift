@@ -523,6 +523,7 @@ struct DebugCommand: ParsableCommand {
             for v in s.fullVolumes { print("  \(v.capacityPercent)%  \(v.mount)") }
             if s.pageouts != nil || s.swapouts != nil { print("memory: \(s.pageouts.map(String.init) ?? "?") pageouts, \(s.swapouts.map(String.init) ?? "?") swapouts") }
             if !s.topCPU.isEmpty { print("most CPU: " + s.topCPU.map { "\($0.command) \(String(format: "%.0f%%", $0.cpu))" }.joined(separator: ", ")) }
+            if !s.highCPUSampled.isEmpty { print("sampled by sysdiagnose for high CPU: \(s.highCPUSampled.joined(separator: ", "))") }
             print("third-party kernel extensions: \(s.thirdPartyKexts.isEmpty ? "none" : s.thirdPartyKexts.joined(separator: ", "))")
             if let k = s.keptAt { print("kept at \(k)") } else { print("the sysdiagnose was deleted (--keep keeps it)") }
             for n in s.notes { print("note: \(n)") }

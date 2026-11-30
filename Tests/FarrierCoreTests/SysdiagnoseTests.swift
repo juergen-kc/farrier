@@ -22,6 +22,9 @@ struct SysdiagnoseTests {
         /dev/disk3s5    228Gi  200Gi   20Gi    91%  2.1M  209M    1%   /System/Volumes/Data
         /dev/disk3s6    228Gi   20Gi   20Gi    95%     3  209M    0%   /System/Volumes/VM
         /dev/disk5s1     30Gi   29Gi  0.5Gi    98%     1     0  100%   /Volumes/My Backup
+        devfs           227Ki  227Ki    0Bi   100%   786     0  100%   /dev
+        map auto_home     0Bi    0Bi    0Bi   100%     0     0     -   /System/Volumes/Data/home
+        /dev/disk7s1     16Gi   15Gi  0.3Gi    98%   500   10k    5%   /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24
         """
         #expect(SysdiagnoseSummarizer.fullVolumes(df) == [.init(mount: "/System/Volumes/Data", capacityPercent: 91),
                                                           .init(mount: "/Volumes/My Backup", capacityPercent: 98)])
@@ -33,8 +36,16 @@ struct SysdiagnoseTests {
         me     500     1 88.0  2.0 410000 120000   ??  R    Mon09AM  10:00.00 /Applications/Big App.app/Contents/MacOS/Big --token=SECRET
         me     501     1 12.5  1.0 410000  50000   ??  S    Mon09AM   1:00.00 /usr/bin/python3 /Users/me/private_script.py
         """
-        let top = SysdiagnoseSummarizer.topCPU(ps, count: 2)
+        let exists: (String) -> Bool = { ["/Applications/Big App.app/Contents/MacOS/Big", "/usr/bin/python3", "/sbin/launchd",
+                                          "/Library/Developer/CoreSimulator/Volumes/iOS 18.0/usr/libexec/backboardd"].contains($0) }
+        let top = SysdiagnoseSummarizer.topCPU(ps, count: 2, exists: exists)
         #expect(top.map(\.command) == ["Big", "python3"] && top[0].cpu == 88)
+        // A path with spaces: the existing executable, not the first word ("iOS").
+        let sim = SysdiagnoseSummarizer.topCPU(
+            "USER PID %CPU COMMAND\nme 9 40.0 /Library/Developer/CoreSimulator/Volumes/iOS 18.0/usr/libexec/backboardd -arg\n", exists: exists)
+        #expect(sim.map(\.command) == ["backboardd"])
+        // Unknown on this Mac: the first word's name, still never arguments.
+        #expect(SysdiagnoseSummarizer.topCPU("USER PID %CPU COMMAND\nme 9 1.0 /gone/tool --secret\n", exists: { _ in false }).map(\.command) == ["tool"])
         #expect(!top.contains { $0.command.contains("SECRET") || $0.command.contains("private") })   // never arguments
         let kexts = """
         Index Refs Address            Size       Wired      Name (Version) UUID <Linked Against>
@@ -54,12 +65,13 @@ struct SysdiagnoseTests {
         write("\(root)/crashes_and_spins/Editor-1.ips", ips(["app_name": "Editor", "bug_type": "309"]))
         write("\(root)/crashes_and_spins/Editor-2.ips", ips(["app_name": "Editor", "bug_type": "309"]))
         write("\(root)/crashes_and_spins/Mail_2026.spin", "not json")
+        write("\(root)/sample-89745-highcpu.txt", "Analysis of sampling mds_stores (pid 89745) every 1 millisecond\nProcess:         mds_stores [89745]\nPath: /System/…\n")
         let s = SysdiagnoseSummarizer.summarize(root, seconds: 200)
-        #expect(s.files == 6 && s.bytes > 0 && s.seconds == 200)
+        #expect(s.files == 7 && s.bytes > 0 && s.seconds == 200)
         #expect(s.reports.first == .init(process: "Editor", kind: "crash", count: 2))
         #expect(s.reports.contains(.init(process: "Mail", kind: "hang", count: 1)))
         #expect(s.fullVolumes == [.init(mount: "/", capacityPercent: 99)] && s.pageouts == 7 && s.swapouts == 0)
-        #expect(s.topCPU.map(\.command) == ["yes"])
+        #expect(s.highCPUSampled == ["mds_stores"])
         #expect(s.notes == ["no kernel extension list"])
         #expect(SysdiagnoseSummarizer.arguments(dir: "/d", name: "n") == ["-u", "-b", "-n", "-f", "/d", "-A", "n"])
     }
