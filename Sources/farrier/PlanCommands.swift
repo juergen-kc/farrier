@@ -69,7 +69,7 @@ struct PlanCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "plan",
         abstract: "Make and inspect plans. Nothing changes until `farrier apply`.",
-        subcommands: [PlanPosture.self, PlanCleanup.self, PlanExpire.self, PlanShow.self, PlanList.self]
+        subcommands: [PlanPosture.self, PlanCleanup.self, PlanExpire.self, PlanUpdates.self, PlanShow.self, PlanList.self]
     )
 }
 
@@ -211,6 +211,36 @@ struct PlanExpire: ParsableCommand {
     }
 }
 
+struct PlanUpdates: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "updates",
+        abstract: "Plan installing pending updates (Homebrew, App Store); macOS and Sparkle apps get instructions.",
+        discussion: "Applying runs `brew upgrade` / `mas upgrade` as you, after asking. macOS updates need root (and on Apple silicon the volume owner's password), so Farrier shows the command instead."
+    )
+
+    @Option(name: .customLong("source"), help: "Only this source (repeatable): macos, homebrew, appStore, apps.") var sources: [String] = []
+    @Option(name: .customLong("name"), help: "Only this update (repeatable), by name or id.") var names: [String] = []
+    @Flag(help: "Output JSON.") var json = false
+
+    func run() throws {
+        let out: PlanOutput
+        do {
+            out = try Operations.updatesPlan(FarrierContext.live(actor: "cli"), sources: sources.isEmpty ? nil : Set(sources),
+                                             names: names.isEmpty ? nil : Set(names))
+        } catch let error as OperationError {
+            note("\(error)")
+            throw ExitCode(2)
+        }
+        if json { try Output.json(out); return }
+        if let plan = out.plan { printPlan(plan) } else { print(out.next) }
+        if !out.skipped.isEmpty {
+            print("\nnot installed by Farrier:")
+            for s in out.skipped { print("  \(s.ruleID): \(s.reason)") }
+        }
+        if let plan = out.plan { print("\nreview it, then run: farrier apply \(plan.id.prefix(8))") }
+    }
+}
+
 struct Undo: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Plan undoing what an applied plan changed. Nothing changes until `farrier apply`.",
@@ -259,6 +289,15 @@ func printPlan(_ plan: Plan) {
     let expires = Date(timeIntervalSince1970: TimeInterval(plan.expiresAt))
     let left = max(0, Int(expires.timeIntervalSinceNow / 60))
     print("plan \(plan.id)  (\(plan.tier.rawValue), hash \(plan.shortHash()), expires in \(left) min)")
+    if plan.items.allSatisfy({ $0.action.hasPrefix("update.") }) {
+        for item in plan.items {
+            let o = item.observed.object ?? [:]
+            let versions = [o["installed"]?.string, o["available"]?.string].compactMap { $0 }.joined(separator: " → ")
+            print("  [T2] \(item.description)  \(versions)")
+        }
+        print("upgrades \(plan.items.count) item(s) as you; Farrier can't undo an update")
+        return
+    }
     if plan.items.allSatisfy({ $0.action.hasPrefix("cleanup.") }) {
         var total: Int64 = 0
         for item in plan.items {
@@ -385,7 +424,9 @@ struct Apply: ParsableCommand {
                 note("not applied: confirm with --yes (no terminal to ask in)")
                 throw ExitCode(1)
             }
-            FileHandle.standardError.write(Data("move these items into the quarantine? [y/N] ".utf8))
+            let question = plan.items.allSatisfy({ $0.action.hasPrefix("update.") }) ? "install these updates? [y/N] "
+                : "move these items into the quarantine? [y/N] "
+            FileHandle.standardError.write(Data(question.utf8))
             guard let answer = readLine(), ["y", "yes"].contains(answer.lowercased()) else {
                 note("not applied")
                 throw ExitCode(1)
@@ -402,7 +443,7 @@ struct Apply: ParsableCommand {
         for r in out.results {
             print("\(r.outcome.rawValue.padding(toLength: 16, withPad: " ", startingAt: 0)) \(r.ruleID): \(r.detail.map(shortPathsIn) ?? "")")
         }
-        if plan.tier == .t2 && !plan.needsApproval {
+        if plan.tier == .t2 && !plan.needsApproval && plan.items.allSatisfy({ $0.action.hasPrefix("cleanup.") }) {
             let moved = out.results.filter { $0.outcome == .applied }.count
             if moved > 0 { print("\nmoved \(moved) item(s); put them back with: farrier restore \(plan.id.prefix(8))") }
             if out.error == nil && moved > 0 { return }   // items in use again are refused, not a failed cleanup

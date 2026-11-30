@@ -257,6 +257,19 @@ public enum ToolCatalog {
                                               "description": "Only these sources (default: all)"]]),
              annotations: .init(title: "Pending updates", readOnlyHint: true, destructiveHint: false,
                                 idempotentHint: true, openWorldHint: true)),
+        Tool(name: "updates_plan", title: "Plan updates",
+             description: "Plan installing pending updates (see updates_list): Homebrew formulae and casks and App Store apps "
+                 + "become plan items that apply_plan upgrades as the user (only when the user asked; not undone by Farrier). "
+                 + "macOS updates and apps that update with Sparkle aren't installed by Farrier: they're in `skipped`, with "
+                 + "how to install them (System Settings or the exact softwareupdate command; the app's own updater). Pinned "
+                 + "Homebrew formulae are left out.",
+             inputSchema: schema([
+                 "sources": ["type": "array", "items": ["type": "string", "enum": .array(UpdatesCollector.sources.map { .string($0) })],
+                             "description": "Only these sources (default: all)"],
+                 "names": ["type": "array", "items": ["type": "string"], "description": "Only these updates, by name or id as updates_list shows them"],
+             ]),
+             annotations: .init(title: "Plan updates", readOnlyHint: false, destructiveHint: false,
+                                idempotentHint: false, openWorldHint: true)),
         Tool(name: "posture_check", title: "Check posture",
              description: "Evaluate the posture rules against this Mac. Each finding has a status (pass, fail, unknown), "
                  + "severity, and the flags managed (an MDM profile, declaration or managed preference owns the setting; "
@@ -412,6 +425,9 @@ public enum ToolCatalog {
                 return try result(Operations.sysdiagnose(ctx, keep: try optionalBool(args, "keep") ?? false))
             case "updates_list":
                 return try result(Operations.updatesList(ctx, sources: try stringSet(args["sources"], "sources")))
+            case "updates_plan":
+                return try result(Operations.updatesPlan(ctx, sources: try stringSet(args["sources"], "sources"),
+                                                         names: try stringSet(args["names"], "names")))
             case "posture_check":
                 return try result(Operations.posture(ctx, ruleIDs: try stringSet(args["ruleIDs"])))
             case "posture_explain":

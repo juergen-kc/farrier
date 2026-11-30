@@ -106,6 +106,8 @@ public enum UpdatesCollector {
     public static let sources = ["macos", "homebrew", "appStore", "apps"]
 
     static func firstExisting(_ paths: [String]) -> String? { paths.first { FileManager.default.isExecutableFile(atPath: $0) } }
+    public static var brewPath: String? { firstExisting(["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]) }
+    public static var masPath: String? { firstExisting(["/opt/homebrew/bin/mas", "/usr/local/bin/mas"]) }
 
     /// `only`: a subset of `sources` (nil: all). macOS asks Apple's servers (slow); Homebrew reads its local
     /// index (as of the last `brew update`); mas asks the App Store.
