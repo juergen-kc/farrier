@@ -14,9 +14,9 @@ There is no GUI. You drive it by typing commands, or by asking an agent:
 > "Is this machine CIS level 1 compliant? Fix what's safe to fix."
 > "What changed on this Mac since last Monday?"
 
-> **Status:** early development (v0.1 in progress). The design is validated by three spikes (`spikes/`). What runs
-> today: the rule-pack loader and linter, unprivileged fact collection, and posture evaluation. The macOS collectors, the
-> privileged helper and the MCP server come next. The interface below is the target.
+> **Status:** 0.4.0, the first public release. It covers posture checks and fixes, cleanup with a quarantine,
+> inventory and drift, debugging tools, updates, and a JumpCloud adapter, all as a CLI and an MCP server. It has been
+> tested on macOS VMs. Touch ID approval on a physical Mac is still to be confirmed (see [Roadmap](docs/ROADMAP.md)).
 
 ---
 
@@ -39,11 +39,11 @@ blast radius. Every change is:
 
 | Area | Examples |
 |---|---|
-| **Hygiene and cleanup** | Caches, logs, Xcode DerivedData and simulators, build artifacts (`node_modules`, `target`, `.build`), Homebrew and Docker leftovers, old iOS backups, APFS local snapshots, full app uninstall with leftovers |
-| **Posture** | FileVault, SIP, Gatekeeper, firewall, XProtect freshness, update settings, sharing services, login items and background tasks, launchd jobs with signature and notarization status, profiles, system extensions, TCC grants, admin accounts. Checks map to [mSCP](https://github.com/usnistgov/macos_security) / CIS rule IDs. |
+| **Hygiene and cleanup** | User and system caches and logs, Homebrew downloads, Xcode DerivedData, archives, device support and unavailable simulators, npm, Cargo and Gradle caches, all moved to a quarantine first. Disk usage explained, including APFS local snapshots. |
+| **Posture** | FileVault, SIP, the sealed system volume, Gatekeeper, firewall, update settings, sharing services, accounts (root, guest, automatic login), screen lock, launch items with signature and notarization status. Inventory adds profiles, system extensions, privacy (TCC) grants and admins. Checks carry provisional [mSCP](https://github.com/usnistgov/macos_security) / CIS mappings, not yet verified. |
 | **Inventory and drift** | Snapshot system state, then diff it later to find new launch agents, profiles, admins, extensions or listening ports |
-| **Patching** | macOS updates, Homebrew, Mac App Store, and third-party apps |
-| **Debugging** | Unified log queries, wake and sleep history, crash and panic report analysis, network diagnostics, disk usage explained |
+| **Patching** | Pending macOS, Homebrew, Mac App Store and Sparkle app updates; Homebrew and App Store updates installed on approval |
+| **Debugging** | Unified log queries, wake and sleep history, crash and panic reports, processes, network diagnostics, sysdiagnose summaries |
 | **Management adapters** | Optional connectors to device-management platforms. JumpCloud (System Context API) is the reference adapter. |
 
 ## Design principles
@@ -58,23 +58,42 @@ blast radius. Every change is:
 5. **The CLI is the product.** MCP is a thin layer over it, and everything an agent can do,
    you can do in a terminal with `--json`.
 
-## Try it (today)
-
-Requires Swift 6.1 or later (Xcode 16.3+ on macOS, or a Swift toolchain on Linux).
+## Install
 
 ```bash
-swift run farrier facts
+brew install --cask juergen-kc/farrier/farrier
 ```
+
+Or download `Farrier-0.4.0.zip` from [GitHub Releases](https://github.com/juergen-kc/farrier/releases), check it
+against `SHA256SUMS`, and move `Farrier.app` to /Applications. The app is signed with Developer ID and notarized. It
+has no window: it holds the `farrier` command and the privileged helper.
+
+Then set it up once:
 
 ```bash
-swift run farrier posture
+farrier helper register
 ```
+
+macOS asks you to allow Farrier's background item (System Settings → General → Login Items).
 
 ```bash
-swift run farrier rules lint rules
+farrier setup
 ```
 
-**The privileged helper** (for facts that need root, and later for fixes) only works from a signed `Farrier.app`:
+An admin dialog appears once, to enroll the approval key that changes to your Mac need.
+
+```bash
+farrier helper full-disk-access
+```
+
+This opens the right System Settings pane and waits until Farrier has Full Disk Access. Only the root helper uses
+that access, never your terminal or AI client. It's needed for the checks that read privacy-protected data.
+
+**Requirements:** macOS 14 Sonoma or later. Apple silicon is the primary target, and Intel is best-effort.
+
+**From source:** you need Swift 6.1 or later. `swift run farrier posture` works without installing, and Linux works
+too (`swift run farrier posture --facts examples/facts-sample.json`). The helper only works from a signed
+`Farrier.app`:
 
 ```bash
 SIGN_IDENTITY="Apple Development: …" ./scripts/build-app.sh
@@ -84,87 +103,58 @@ SIGN_IDENTITY="Apple Development: …" ./scripts/build-app.sh
 sudo ./scripts/install.sh
 ```
 
-```bash
-farrier helper register
-```
+To remove everything, run `sudo /Applications/Farrier.app/Contents/Resources/uninstall.sh`. Add `--purge` to also
+delete the journals, plans and exceptions.
 
-`install.sh` puts `Farrier.app` in /Applications owned by root and adds a `farrier` wrapper to your PATH
-(`/opt/homebrew/bin` or `/usr/local/bin`). To remove everything again:
-`sudo /Applications/Farrier.app/Contents/Resources/uninstall.sh` (add `--purge` to also delete the journals,
-plans and exceptions).
+## Use it
 
-Then give `Farrier.app` Full Disk Access, for the checks that read privacy-protected data (only the root helper
-uses it, not your terminal); this opens the right System Settings pane and waits until it's on:
+Read-only, and safe to run any time:
 
 ```bash
-farrier helper full-disk-access
+farrier posture                       # security posture checks, mapped to mSCP / CIS
+farrier inventory                     # apps, launch jobs (with signatures), extensions, profiles, admins, ports
+farrier snapshot create               # save a baseline; later: farrier snapshot diff
+farrier cleanup scan                  # what the cleanup rules match, and how much space
+farrier disk-usage                    # how the disk is used, and what can be freed
+farrier updates                       # macOS, Homebrew, App Store and Sparkle app updates
+farrier debug power                   # sleep and wake history: why did it wake up?
+farrier debug processes               # what's using CPU, memory and energy now
+farrier debug crashes                 # crash, hang and panic reports
+farrier debug logs --minutes 30       # the unified log, with filters
+farrier debug network                 # route, DNS, proxies, timed checks
+farrier adapter compare               # this Mac against its JumpCloud record
 ```
 
-`farrier facts` and `farrier posture` read this Mac's settings; facts that need the helper or Full Disk Access come
-from the helper, and are reported as unavailable, with the reason, when it can't read them (see
-[docs/FACTS.md](docs/FACTS.md)). On Linux, or to test rules, use
-`swift run farrier posture --facts examples/facts-sample.json`.
-
-Every command that reports something takes `--json`, and those that show this Mac's details take `--redact` (names,
-hosts, the hardware UUID, the MDM server and home folders become placeholders) for output you share. The MCP server
-redacts by default.
-
-`farrier inventory` lists what's on the Mac: apps and launch jobs with their code signature (those that aren't validly
-signed and notarized are marked `!`), system extensions, profiles, privacy grants, admins and listening ports.
-
-**Fixing a finding** (so far: the application firewall and its stealth mode, Gatekeeper, and automatic security updates) is plan → approve → apply. Set up the approval key once
-(an admin dialog appears), then plan, review, and apply (Touch ID or your password):
+Every change is **plan → approve → apply**. A plan lists each item and why, and nothing changes until you apply it:
 
 ```bash
-F=/Applications/Farrier.app/Contents/MacOS/farrier; $F setup
+farrier plan cleanup                  # move cleanup candidates to the quarantine (restorable for 7 days)
+farrier plan posture                  # fix failing checks: firewall, stealth mode, Gatekeeper, security updates
+farrier plan updates                  # Homebrew and App Store updates
+farrier plan report                   # write the posture result to JumpCloud
+farrier apply <plan-id>               # system changes ask for Touch ID or your password
 ```
 
-```bash
-F=/Applications/Farrier.app/Contents/MacOS/farrier; $F plan posture
-```
+`farrier restore <plan-id>` puts a cleanup back from the quarantine. `farrier undo <plan-id>` plans reversing a
+settings change. `farrier journal verify` checks the hash-chained record of everything that was changed. Settings an
+MDM profile manages are reported, never changed.
 
-```bash
-F=/Applications/Farrier.app/Contents/MacOS/farrier; $F apply <plan-id>
-```
+Every command that reports something takes `--json`. Those that show this Mac's details also take `--redact`, which
+replaces names, hosts, the hardware UUID, the MDM server and home folders with placeholders, for output you share.
+`farrier facts` shows the raw facts, and the reason for any that are missing (see [docs/FACTS.md](docs/FACTS.md)).
 
-Settings an MDM profile manages are never planned. `farrier journal verify` checks the record of what was changed,
-and `farrier undo <plan-id>` plans putting back what a plan changed (approved the same way).
+## With an AI client
 
-A known, acceptable finding (say, a VM's guest tools that are signed but not notarized) can be accepted per vendor,
-with the same approval: `farrier exceptions add --team 4C6364ACXT --reason "Parallels Guest Tools in this VM"`, then
-`farrier apply <plan-id>`.
-
-**With Claude Code** (or any MCP client): `farrier mcp` serves the same over MCP. Register it once, for every folder:
+`farrier mcp` serves the same operations over MCP, with output redacted by default. For Claude Code:
 
 ```bash
 claude mcp add --scope user farrier -- /Applications/Farrier.app/Contents/MacOS/farrier mcp
 ```
 
-Then ask, for example, "check my Mac's security posture" or use the `/mcp__farrier__security-checkup` prompt. The agent can
-plan fixes and start applying them, but a change to system settings only happens after you approve it on the Mac.
-
-## A quick look (planned interface)
-
-```bash
-farrier posture                      # run posture checks
-farrier cleanup plan --min-age 30d   # produce a cleanup plan (nothing is deleted)
-farrier apply <plan-id>              # apply it (Touch ID if required)
-farrier restore <plan-id>            # undo it from quarantine
-farrier snapshot && farrier drift    # take a baseline, then diff against it
-farrier explain wake --since 24h     # debugging runbook
-```
-
-
-## Requirements (planned)
-
-- macOS 14 Sonoma or later. Apple silicon is the primary target, and Intel is best-effort.
-- Distributed as a signed, notarized `Farrier.app` bundle (no UI), which contains the CLI
-  and the privileged helper. Install with Homebrew (`brew install --cask farrier`, which also adds the
-  `farrier` command) or download the bundle from GitHub Releases.
-- On first setup, macOS asks you to allow Farrier's background helper ("App Background Activity"), and Farrier
-  asks for an admin password once, to enroll its approval key. For posture checks that touch privacy-protected
-  data, you also give Farrier **Full Disk Access** once. Only its root helper uses that access, never the
-  terminal or AI client it runs in.
+Then ask, for example, "check my Mac's security posture" or "why did my Mac wake up at 3am?". You can also use the
+built-in prompts, such as `/mcp__farrier__security-checkup`. The agent can make plans and start applying them, but a
+change to your Mac only happens after you approve it on the Mac. The tools are listed in
+[docs/TOOLS.md](docs/TOOLS.md).
 
 ## Documentation
 

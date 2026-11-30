@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fills Packaging/homebrew/farrier.rb with a release's version and the zip's SHA-256.
-#   scripts/render-cask.sh 0.1.0 <sha256> > farrier.rb
+#   scripts/render-cask.sh 0.4.0 <sha256> > farrier.rb
 set -euo pipefail
 VERSION=${1:?version}; SHA=${2:?sha256}
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be X.Y.Z" >&2; exit 2; }

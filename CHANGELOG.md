@@ -1,0 +1,57 @@
+# Changelog
+
+Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
+schemas and file formats. Each section below is the text of its GitHub release.
+
+## 0.4.0
+
+The first public release. Farrier is a CLI and an MCP server for keeping a Mac sound: posture, hygiene, patching and
+debugging. Every change goes through **plan → approve → apply**. Changes to the system need your approval on the Mac
+(Touch ID or your password), and are recorded in a hash-chained journal.
+
+### Posture
+- `farrier posture` / `posture_check`: 25 checks, including FileVault, SIP, the sealed system volume, Gatekeeper, the
+  firewall, update settings, sharing services (screen sharing, remote login and management, file and printer sharing,
+  AirPlay receiver), the root, guest and automatic-login accounts, the screen lock, and launch items with their
+  signature and notarization. Each check carries a provisional mSCP / CIS mapping that hasn't been verified yet.
+  Settings an MDM profile manages are reported, never changed.
+- Fixes for the application firewall and its stealth mode, Gatekeeper, and automatic security updates
+  (`farrier plan posture`). All except Gatekeeper can be undone (`farrier undo`).
+- Exceptions for a vendor's validly signed items (`farrier exceptions`).
+
+### Inventory and drift
+- `farrier inventory`: apps, launch jobs, system extensions, profiles, privacy grants, admins and listening ports.
+- `farrier snapshot create|list|diff|delete`: save a baseline and see what changed since.
+
+### Cleanup
+- `farrier cleanup scan` and `farrier disk-usage`: user caches and logs, Homebrew downloads, Xcode DerivedData, old
+  archives, device support and unavailable simulators, and npm, Cargo and Gradle caches, from reviewable YAML rule
+  packs.
+- `farrier plan cleanup`: moves items into a quarantine on the same volume, where they can be restored for 7 days
+  (`farrier restore`). `farrier plan expire` deletes them for good (T3), and `farrier quarantine auto-expire` can do
+  that daily, under an approval you give once.
+- System locations (`/Library/Caches`, `/Library/Logs`), handled by the privileged helper.
+
+### Debugging
+- `farrier debug logs|power|crashes|processes|network|sysdiagnose`: the unified log with filters, sleep and wake
+  history, crash, hang and panic reports, CPU and memory use, network checks, and a sysdiagnose summary.
+
+### Updates
+- `farrier updates`: macOS, Homebrew, the App Store, and apps that update with Sparkle.
+- `farrier plan updates`: installs Homebrew and App Store updates. For macOS and Sparkle apps it explains how to
+  update instead.
+
+### Management adapters
+- JumpCloud, through System Context Authorization. Requests are signed with the agent's own device key, so no admin
+  API key is involved.
+  - `farrier adapter status|compare` reads the device record and compares it with the Mac.
+  - `farrier plan report` writes the posture result to the record as custom attributes (T4).
+- An adapter SDK and a contributor guide (docs/ADAPTERS.md).
+
+### MCP
+- `farrier mcp`: the same operations as typed tools, redacted by default, with prompts for common tasks such as
+  `security-checkup`, `free-up-space` and `why-did-it-wake`.
+
+### Known limits
+- Tested on macOS VMs. Touch ID approval on a physical Mac, and Claude Desktop, are still to be confirmed.
+- Requires macOS 14 or later. Apple silicon is the primary target.

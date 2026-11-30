@@ -11,7 +11,8 @@ on:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   # A dry run on pull requests that change the release pipeline (a manual run needs the workflow on main first).
   pull_request:
-    paths: [".github/workflows/release.yml", "scripts/build-app.sh", "scripts/render-cask.sh", "Packaging/**"]
+    paths: [".github/workflows/release.yml", "scripts/build-app.sh", "scripts/render-cask.sh", "scripts/release-notes.sh",
+            "Packaging/**", "CHANGELOG.md"]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -53,6 +54,12 @@ jobs:
             [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::release version must be X.Y.Z, got $VERSION"; exit 1; }
           fi
           echo "building $VERSION (dry run: $DRY_RUN)"
+          # The release text comes from CHANGELOG.md; a release without a section for its version fails here, early.
+          if [[ "$DRY_RUN" != "true" ]]; then
+            scripts/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
+          elif [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            scripts/release-notes.sh "$VERSION" > /dev/null || echo "::warning::CHANGELOG.md has no section for $VERSION"
+          fi
 
       - name: Test
         run: swift test
@@ -144,7 +151,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --title "Farrier $GITHUB_REF_NAME" --generate-notes --verify-tag
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Farrier $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
 
       - name: Remove the keychain
         if: always() && env.KEYCHAIN != ''
