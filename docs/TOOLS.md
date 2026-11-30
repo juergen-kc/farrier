@@ -2,7 +2,7 @@
 
 > Status: design draft. Names and schemas may change before v0.1. **Implemented so far** (`farrier mcp`):
 > `farrier_status`, `facts_collect`, `posture_check`, `posture_explain`, `posture_plan_remediation`, `plan_show`,
-> `apply_plan`, `plan_undo`, `inventory`, `cleanup_scan`, `snapshot_create`, `snapshot_list`, `snapshot_diff`, `log_query`, `power_history`, `crash_reports`, `network_diagnose`, `process_snapshot`, `sysdiagnose_summarize`, `updates_list`, `disk_usage`, `cleanup_plan`, `quarantine_list`, `quarantine_restore`, `quarantine_plan_expiry`, `journal_recent`, `exceptions_list`, `posture_plan_exception`, and the `security-checkup`
+> `apply_plan`, `plan_undo`, `inventory`, `cleanup_scan`, `snapshot_create`, `snapshot_list`, `snapshot_diff`, `log_query`, `power_history`, `crash_reports`, `network_diagnose`, `process_snapshot`, `sysdiagnose_summarize`, `updates_list`, `updates_plan`, `disk_usage`, `cleanup_plan`, `quarantine_list`, `quarantine_restore`, `quarantine_plan_expiry`, `journal_recent`, `exceptions_list`, `posture_plan_exception`, and the `security-checkup`
 > prompt.
 > `farrier_status`, `facts_collect`, `journal_recent`, `cleanup_scan` and the two exception tools are additions to this catalog.
 
@@ -62,7 +62,7 @@ with on-device approval for T3 and T4.
 | Tool | Tier | Description |
 |---|---|---|
 | `updates_list` | T0 (network) | Implemented. Pending updates from `softwareupdate --list` (macOS, security responses and other Apple software, with restart and size), `brew outdated --json=v2` (formulae and casks, pinned flagged; from Homebrew's local index) and `mas outdated` (App Store, when `mas` is installed). third-party apps that update with Sparkle (`apps`: the `SUFeedURL` appcast in each app's Info.plist, HTTPS only, ≤ 2 MB and 15 s each, 8 at a time; the newest item on the default channel this macOS can run, compared like Sparkle; App Store apps skipped; feeds not checked, or set in code, are named). `sources` limits them; each source says checked, not installed, or failed. |
-| `updates_plan` | T0 | Plan updates. Installing macOS updates on Apple silicon still requires the volume owner. |
+| `updates_plan` | T0 | Implemented. Plan updates (`sources`, `names`): Homebrew formulae and casks and App Store apps become T2 items (`update.homebrew`, `update.homebrewCask`, `update.appStore`) that `apply_plan` upgrades as the user, after checking each is still pending (`brew upgrade [--cask]`, `mas upgrade`). macOS updates (root, and on Apple silicon the volume owner's password) and Sparkle apps (their own updater) are listed in `skipped` with how to install them; pinned formulae are left out. |
 
 ## Debugging
 

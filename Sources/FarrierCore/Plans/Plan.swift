@@ -50,6 +50,10 @@ public struct PlanItem: Codable, Sendable, Equatable {
             guard let reverted = try? UndoRules.validate(parameters) else { return action.summary }
             return "\(action.summary) (undoes plan \(reverted.prefix(8)))"
         }
+        if action.id.hasPrefix("update.") {
+            guard let name = try? UpdateItemRules.validate(action.id, parameters) else { return action.summary }
+            return "\(action.summary): \(name)"
+        }
         if action.id.hasPrefix("cleanup.") {
             guard let p = try? CleanupItemRules.validate(parameters) else { return action.summary }
             return "\(action.summary): \(p.path)"
@@ -130,6 +134,8 @@ public struct Plan: Codable, Sendable, Equatable {
             }
             if action.reverses != nil {
                 _ = try UndoRules.validate(item.parameters)
+            } else if action.id.hasPrefix("update.") {
+                _ = try UpdateItemRules.validate(action.id, item.parameters)
             } else if action.id.hasPrefix("cleanup.") {
                 _ = try CleanupItemRules.validate(item.parameters)
             } else if action.id.hasPrefix("quarantine.") {
@@ -179,7 +185,7 @@ public struct RemediationAction: Sendable, Equatable {
     public var privileged = false
     /// Exceptions carry their scope as parameters, undo actions the plan they reverse; everything else is fully
     /// described by the action.
-    public var takesParameters: Bool { id.hasPrefix("exception.") || id.hasPrefix("cleanup.") || id.hasPrefix("quarantine.") || reverses != nil }
+    public var takesParameters: Bool { id.hasPrefix("exception.") || id.hasPrefix("cleanup.") || id.hasPrefix("quarantine.") || id.hasPrefix("update.") || reverses != nil }
 }
 
 public enum RemediationCatalog {
@@ -274,7 +280,19 @@ public enum RemediationCatalog {
         return a
     }
 
-    public static let all: [RemediationAction] = [firewallEnable, firewallStealthEnable, gatekeeperEnable, securityAutoInstall,
+    /// Software updates Farrier applies as the user (T2: low risk and wanted, though not undone by Farrier). macOS
+    /// updates and Sparkle apps are planned as instructions only: root installers and other apps' updaters aren't run.
+    public static let updateHomebrew = RemediationAction(
+        id: "update.homebrew", tier: .t2, fact: "updates.pending", compliantValues: [], managedPayloadTypes: [],
+        managedDeclarationTypes: [], managedPreference: nil, summary: "Upgrade the Homebrew formula")
+    public static let updateHomebrewCask = RemediationAction(
+        id: "update.homebrewCask", tier: .t2, fact: "updates.pending", compliantValues: [], managedPayloadTypes: [],
+        managedDeclarationTypes: [], managedPreference: nil, summary: "Upgrade the Homebrew cask")
+    public static let updateAppStore = RemediationAction(
+        id: "update.appStore", tier: .t2, fact: "updates.pending", compliantValues: [], managedPayloadTypes: [],
+        managedDeclarationTypes: [], managedPreference: nil, summary: "Update the App Store app")
+
+    public static let all: [RemediationAction] = [updateHomebrew, updateHomebrewCask, updateAppStore,firewallEnable, firewallStealthEnable, gatekeeperEnable, securityAutoInstall,
                                                   exceptionAdd, exceptionRemove, cleanupQuarantine, quarantineExpire,
                                                   cleanupQuarantineSystem, quarantineRestoreSystem, quarantineExpireSystem,
                                                   firewallRestore, firewallStealthRestore, securityAutoInstallRestore]
@@ -295,6 +313,8 @@ public enum RemediationCatalog {
             return "put it back from the quarantine with `farrier restore`"
         case quarantineExpire.id, quarantineExpireSystem.id:
             return "the items were deleted for good; there is no undo"
+        case updateHomebrew.id, updateHomebrewCask.id, updateAppStore.id:
+            return "an update isn't undone; Homebrew keeps the old version until `brew cleanup`"
         case cleanupQuarantineSystem.id:
             return "put it back with `farrier restore`"
         case quarantineRestoreSystem.id:

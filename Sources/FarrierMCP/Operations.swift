@@ -66,6 +66,10 @@ public struct FarrierContext {
     public var crashHome: String = FileManager.default.homeDirectoryForCurrentUser.path
     /// Checks for pending updates (macOS, Homebrew, App Store).
     public var collectUpdates: (Set<String>?) -> UpdatesReport = { UpdatesCollector.run(only: $0) }
+    /// What applies updates: Homebrew's and mas's paths (nil if missing) and a runner with the user's environment.
+    public var updateTools: () -> (brew: String?, mas: String?, runner: CommandRunning) = {
+        (UpdatesCollector.brewPath, UpdatesCollector.masPath, ProcessRunner.forUserTools())
+    }
     /// Runs sysdiagnose through the helper and returns its summary.
     public var runSysdiagnose: (Bool) throws -> SysdiagnoseSummary = { keep in
         #if os(macOS)
@@ -515,6 +519,52 @@ public enum Operations {
         return ctx.collectUpdates(sources)
     }
 
+    /// Plans updates: Homebrew and App Store ones as T2 items Farrier applies; macOS and Sparkle apps as instructions
+    /// (in `skipped`). `names`: only these (names or ids as updates_list shows them).
+    public static func updatesPlan(_ ctx: FarrierContext, sources: Set<String>? = nil, names: Set<String>? = nil,
+                                   now: Date = Date()) throws -> PlanOutput {
+        let report = try updatesList(ctx, sources: sources)
+        let (plan, skipped) = Planner.planUpdates(report: report, names: names, host: ctx.host(), now: now)
+        let failed = report.sources.filter { $0.status == "failed" }.map { PlanSkip(ruleID: $0.source, reason: "couldn't check: \($0.detail ?? "failed")") }
+        guard let plan else {
+            return PlanOutput(plan: nil, planHash: nil, skipped: skipped + failed, path: nil,
+                              next: report.updates.isEmpty ? "nothing to update" : "nothing Farrier can update itself; see `skipped` for how")
+        }
+        let url = try ctx.plans.save(plan)
+        let hash = try plan.hash().hexString
+        try? ctx.journal.append(JournalRecord(time: plan.createdAt, actor: ctx.actor, planID: plan.id, planHash: hash,
+                                              outcome: "planned", detail: "updates: \(plan.items.count) item(s)"))
+        return PlanOutput(plan: plan, planHash: hash, skipped: skipped + failed, path: url.path,
+                          next: "review it with the user; applying it upgrades these as the user (it can't be undone by Farrier). "
+                              + "Updates in `skipped` are installed by the user as described there")
+    }
+
+    /// Applies an update plan in this process, as the user.
+    static func applyUpdates(_ ctx: FarrierContext, _ plan: Plan, now: Date) -> ApplyOutput {
+        let hash = (try? plan.hash().hexString) ?? ""
+        func journal(_ outcome: String, ruleID: String? = nil, action: String? = nil, detail: String?) {
+            try? ctx.journal.append(JournalRecord(time: Int64(Date().timeIntervalSince1970), actor: ctx.actor, planID: plan.id,
+                                                  planHash: hash, ruleID: ruleID, action: action, outcome: outcome, detail: detail))
+        }
+        let t = Int64(now.timeIntervalSince1970)
+        if let refusal = plan.host != ctx.host() ? "the plan was made on another Mac" : t >= plan.expiresAt ? "the plan expired; make a new one" : nil {
+            journal("notApplied", detail: refusal)
+            return ApplyOutput(planID: plan.id, results: [], error: refusal)
+        }
+        // Check again what's pending, only in the sources the plan touches.
+        var sources = Set<String>()
+        for item in plan.items { sources.insert(item.action == RemediationCatalog.updateAppStore.id ? "appStore" : "homebrew") }
+        let current = ctx.collectUpdates(sources)
+        let tools = ctx.updateTools()
+        let results = UpdateApplier.apply(plan, current: current, runner: tools.runner, brew: tools.brew, mas: tools.mas)
+        let items = zip(plan.items, results).map { item, r in
+            ItemResult(ruleID: r.ruleID, action: item.action,
+                       outcome: r.outcome == .applied ? .applied : r.outcome == .refused ? .refused : .failed, detail: r.detail)
+        }
+        for r in items { journal(r.outcome.rawValue, ruleID: r.ruleID, action: r.action, detail: r.detail) }
+        return ApplyOutput(planID: plan.id, results: items, error: nil)
+    }
+
     // MARK: Snapshots
 
     static func liveSnapshot(_ ctx: FarrierContext, label: String?, now: Date) -> Snapshot {
@@ -589,6 +639,7 @@ public enum Operations {
     /// Applies a saved plan. Blocks until the user answers the prompt on the Mac (or cancels).
     public static func apply(_ ctx: FarrierContext, id: String, now: Date = Date()) throws -> ApplyOutput {
         let plan = try ctx.plans.load(id)
+        if plan.items.allSatisfy({ $0.action.hasPrefix("update.") }) { return applyUpdates(ctx, plan, now: now) }
         if plan.tier == .t2 && !plan.needsApproval { return applyCleanup(ctx, plan, now: now) }
         if plan.items.allSatisfy({ $0.action == RemediationCatalog.quarantineExpire.id }) {
             return applyExpiry(ctx, plan, now: now)
