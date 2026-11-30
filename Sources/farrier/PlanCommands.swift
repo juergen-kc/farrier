@@ -418,7 +418,9 @@ struct Apply: ParsableCommand {
     func run() throws {
         let plan = try PlanStore.default.load(id)
         if !json { printPlan(plan) }
-        if plan.tier == .t2 && !plan.needsApproval && !yes {
+        // Don't ask about a plan that can't run (apply refuses it anyway, and journals why).
+        let expired = Int64(Date().timeIntervalSince1970) >= plan.expiresAt
+        if plan.tier == .t2 && !plan.needsApproval && !yes && !expired {
             // T2 isn't approved on the Mac: it's confirmed here (docs/ARCHITECTURE.md, tiers).
             guard isatty(0) != 0 else {
                 note("not applied: confirm with --yes (no terminal to ask in)")
