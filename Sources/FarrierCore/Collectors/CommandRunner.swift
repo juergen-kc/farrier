@@ -31,7 +31,21 @@ public protocol CommandRunning: Sendable {
 /// can't fill a pipe buffer and stall. (Temporary files were used before; on macOS 27, `netstat` wrote nothing to
 /// a file handle opened that way, while the same call through a pipe worked.)
 public struct ProcessRunner: CommandRunning {
-    public init() {}
+    /// Added to (or replacing entries of) the minimal environment: for user-level tools that need, say, `HOME`.
+    public let extraEnvironment: [String: String]
+
+    public init(extraEnvironment: [String: String] = [:]) { self.extraEnvironment = extraEnvironment }
+
+    /// For Homebrew and mas, which refuse to run without `HOME`: the user's home and name, Homebrew's own folders
+    /// on PATH, and no automatic `brew update` (a read-only check must not change Homebrew).
+    public static func forUserTools(home: String = FileManager.default.homeDirectoryForCurrentUser.path,
+                                    user: String = NSUserName()) -> ProcessRunner {
+        ProcessRunner(extraEnvironment: [
+            "HOME": home, "USER": user,
+            "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+            "HOMEBREW_NO_AUTO_UPDATE": "1", "HOMEBREW_NO_ANALYTICS": "1", "HOMEBREW_NO_ENV_HINTS": "1",
+        ])
+    }
 
     /// Collects one pipe's bytes on a thread of its own: not a shared pool, where busy threads (say, many collectors
     /// or tests at once) could start it late. Bytes are kept as they arrive, so a wait that runs out still returns
@@ -69,6 +83,7 @@ public struct ProcessRunner: CommandRunning {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C", "LC_ALL": "C"]
+            .merging(extraEnvironment) { $1 }
         process.standardInput = FileHandle.nullDevice
         let outPipe = Pipe(), errPipe = Pipe()
         process.standardOutput = outPipe

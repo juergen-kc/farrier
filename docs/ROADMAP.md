@@ -216,6 +216,8 @@ Done so far: snapshots and diffs (`farrier snapshot create|list|diff|delete`, MC
 
 ## v0.4: Patching and adapters
 
+Done so far: `updates_list` (`farrier updates`) for macOS, Homebrew and the App Store.
+
 - `updates_list` and `updates_plan` across macOS, Homebrew, the App Store, and third-party apps
 - JumpCloud adapter: status, compare, and optional write-back of findings
 - Adapter SDK documentation, so others can contribute adapters (Jamf, Kandji, Intune, Fleet)

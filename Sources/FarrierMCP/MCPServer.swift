@@ -245,6 +245,16 @@ public enum ToolCatalog {
              inputSchema: schema(["keep": ["type": "boolean", "description": "Keep the sysdiagnose in /var/tmp for the user"]]),
              annotations: .init(title: "Summarise a sysdiagnose", readOnlyHint: true, destructiveHint: false,
                                 idempotentHint: false, openWorldHint: false)),
+        Tool(name: "updates_list", title: "Pending updates",
+             description: "Read-only: pending updates from macOS Software Update (macOS releases, security responses and other "
+                 + "Apple software, with whether each restarts the Mac; asks Apple's servers, which can take a minute), Homebrew "
+                 + "(outdated formulae and casks, from its local index as of the last `brew update`) and the App Store (with "
+                 + "`mas`, if installed). Each source says whether it was checked, isn't installed, or failed.",
+             inputSchema: schema(["sources": ["type": "array",
+                                              "items": ["type": "string", "enum": .array(UpdatesCollector.sources.map { .string($0) })],
+                                              "description": "Only these sources (default: all)"]]),
+             annotations: .init(title: "Pending updates", readOnlyHint: true, destructiveHint: false,
+                                idempotentHint: true, openWorldHint: true)),
         Tool(name: "posture_check", title: "Check posture",
              description: "Evaluate the posture rules against this Mac. Each finding has a status (pass, fail, unknown), "
                  + "severity, and the flags managed (an MDM profile, declaration or managed preference owns the setting; "
@@ -398,6 +408,8 @@ public enum ToolCatalog {
                                                              quality: try optionalBool(args, "quality") ?? false))
             case "sysdiagnose_summarize":
                 return try result(Operations.sysdiagnose(ctx, keep: try optionalBool(args, "keep") ?? false))
+            case "updates_list":
+                return try result(Operations.updatesList(ctx, sources: try stringSet(args["sources"], "sources")))
             case "posture_check":
                 return try result(Operations.posture(ctx, ruleIDs: try stringSet(args["ruleIDs"])))
             case "posture_explain":

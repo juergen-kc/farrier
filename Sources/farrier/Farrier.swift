@@ -13,7 +13,7 @@ struct Farrier: AsyncParsableCommand {
         abstract: "Keep your Mac sound: hygiene, posture, drift, patching and debugging.",
         discussion: "v0.1: rule packs, fact collection, posture evaluation, the privileged helper, and plan → approve → apply for the first fix (firewall). `farrier mcp` serves the same over MCP (stdio).",
         version: version,
-        subcommands: [Posture.self, InventoryCommand.self, SnapshotCommand.self, DebugCommand.self, DiskUsageCommand.self, CleanupCommand.self, Facts.self, Rules.self, PlanCommand.self, Apply.self, Undo.self, Restore.self, QuarantineCommand.self, Setup.self, ExceptionsCommand.self, JournalCommand.self, Helper.self, MCPCommand.self, Uninstall.self]
+        subcommands: [Posture.self, InventoryCommand.self, SnapshotCommand.self, DebugCommand.self, UpdatesCommand.self, DiskUsageCommand.self, CleanupCommand.self, Facts.self, Rules.self, PlanCommand.self, Apply.self, Undo.self, Restore.self, QuarantineCommand.self, Setup.self, ExceptionsCommand.self, JournalCommand.self, Helper.self, MCPCommand.self, Uninstall.self]
     )
 }
 
@@ -364,6 +364,46 @@ struct SnapshotCommand: ParsableCommand {
                 print("deleted snapshot \(s.id.prefix(8))")
             } catch { throw SnapshotCommand.fail(error) }
         }
+    }
+}
+
+// MARK: - farrier updates
+
+struct UpdatesCommand: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "updates",
+        abstract: "List pending updates: macOS, Homebrew, App Store. Read-only.",
+        discussion: "macOS asks Apple's servers and can take a minute. Homebrew uses its local index (run `brew update` first for the latest). App Store updates need `mas`."
+    )
+
+    @Option(name: .customLong("source"), help: "Only this source (repeatable): macos, homebrew, appStore.") var sources: [String] = []
+    @Flag(help: "Output JSON.") var json = false
+
+    func run() throws {
+        let r: UpdatesReport
+        do { r = try Operations.updatesList(FarrierContext.live(actor: "cli"), sources: sources.isEmpty ? nil : Set(sources)) } catch let e as OperationError {
+            note("\(e)")
+            throw ExitCode(2)
+        }
+        if json { try Output.json(r); return }
+        let titles = ["macos": "macOS", "security": "Security responses", "other": "Other Apple software",
+                      "homebrew": "Homebrew formulae", "homebrewCask": "Homebrew casks", "appStore": "App Store"]
+        for source in ["macos", "security", "other", "appStore", "homebrewCask", "homebrew"] {
+            let items = r.updates.filter { $0.source == source }
+            guard !items.isEmpty else { continue }
+            print("\(titles[source] ?? source) (\(items.count))")
+            for u in items {
+                var line = "  \(u.name)"
+                if let i = u.installed, let a = u.available { line += " \(i) → \(a)" } else if let a = u.available { line += " \(a)" }
+                if u.restart == true { line += "  [restart]" }
+                if u.pinned == true { line += "  [pinned]" }
+                if let size = u.sizeBytes { line += "  \(ByteCount.format(size))" }
+                print(line)
+            }
+        }
+        if r.updates.isEmpty { print("no pending updates") }
+        print("")
+        for s in r.sources { print("\(s.source): \(s.status)\(s.detail.map { " (\($0))" } ?? "")") }
     }
 }
 

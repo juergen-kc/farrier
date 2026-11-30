@@ -64,6 +64,8 @@ public struct FarrierContext {
     public var debugRunner: CommandRunning = ProcessRunner()
     /// The home folder whose DiagnosticReports `crash_reports` reads (with /Library/Logs/DiagnosticReports).
     public var crashHome: String = FileManager.default.homeDirectoryForCurrentUser.path
+    /// Checks for pending updates (macOS, Homebrew, App Store).
+    public var collectUpdates: (Set<String>?) -> UpdatesReport = { UpdatesCollector.run(only: $0) }
     /// Runs sysdiagnose through the helper and returns its summary.
     public var runSysdiagnose: (Bool) throws -> SysdiagnoseSummary = { keep in
         #if os(macOS)
@@ -498,6 +500,19 @@ public enum Operations {
         do { return try ctx.runSysdiagnose(keep) } catch let e as OperationError { throw e } catch {
             throw OperationError("sysdiagnose failed: \(error)")
         }
+    }
+
+    // MARK: Updates
+
+    /// Pending updates (read-only; asks Apple's servers and the App Store). `sources`: a subset of macos, homebrew, appStore.
+    public static func updatesList(_ ctx: FarrierContext, sources: Set<String>? = nil) throws -> UpdatesReport {
+        if let sources {
+            let unknown = sources.subtracting(UpdatesCollector.sources)
+            guard unknown.isEmpty else {
+                throw OperationError("unknown source \(unknown.sorted().joined(separator: ", ")) (sources: \(UpdatesCollector.sources.joined(separator: ", ")))")
+            }
+        }
+        return ctx.collectUpdates(sources)
     }
 
     // MARK: Snapshots
