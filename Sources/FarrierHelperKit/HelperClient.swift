@@ -178,6 +178,18 @@ public enum HelperClient {
         return summary
     }
 
+    /// The management plane's record of this Mac, fetched by the helper with the agent's device key.
+    public static func adapterRequest(adapter: String, op: String) throws -> DeviceRecord {
+        try ensureCurrent()
+        let data = try call(timeout: 60) { h, r in
+            h.adapterRequest(adapter: adapter, op: op, clientVersion: HelperConstants.handshakeVersion, reply: r)
+        }
+        guard let reply = HelperWire.decode(AdapterReply.self, data) else { throw HelperUnavailable.connection("unreadable reply") }
+        // The helper answered: its error is about JumpCloud, not about reaching the helper.
+        guard let record = reply.record else { throw PlanError(reply.error ?? "no record") }
+        return record
+    }
+
     /// The root-only quarantine's manifests.
     public static func listSystemQuarantine() throws -> [QuarantineManifest] {
         try ensureCurrent()

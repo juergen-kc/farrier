@@ -152,7 +152,7 @@ fixture tests for every supported macOS version.
   | `deleteLocalSnapshot(name, planProof)` | Delete an APFS local snapshot (irreversible, so it is T3) |
   | `applyPlan(plan, payload, signature)` | Verify the approval and carry out the plan's items, all in one call. Items are **remediation catalog** actions only (so far `firewall.enable`, `firewall.stealthEnable`, `gatekeeper.enable`, `softwareupdate.enableSecurityAutoInstall` and the exception changes); the helper takes no settings, values, commands or paths from the client |
   | `uninstallPkgReceipt(id, planProof)` | Remove installer receipts and files listed in a bill of materials (BOM) |
-  | `adapterRequest(adapter, op, planProof?)` | Make a signed management-plane call (JumpCloud System Context) |
+  | `adapterRequest(adapter, op, planProof?)` | Make a signed management-plane call (JumpCloud System Context). Implemented read-only (protocol 9): `jumpcloud` / `deviceRecord` only; the helper picks host and path and returns the parsed record. `planProof` comes with write-back. |
   | `beginApproval(planHash)` | Issue a one-time nonce and expiry for one approval (prevents replay) |
   | `enrollApprovalKey(publicKey, authorization)` | Register the approval public key. Requires **admin** authorization (see below) |
   | `revokeApprovalKey(authorization)` | Remove the enrolled key, for rotation or uninstall. Requires admin authorization |
@@ -414,9 +414,18 @@ protocol ManagementAdapter {
 **JumpCloud (reference adapter).** It uses System Context Authorization: requests are signed
 with the JumpCloud agent's device key, so no admin API key lives on the machine. The key
 is readable only by root, so all adapter calls go through the helper's `adapterRequest` verb.
-Planned uses:
 
-- compare local posture with the device record and applied policies
+Implemented (read-only): `mgmt_status` and `mgmt_compare`. The helper reads `systemKey` from
+`/opt/jc/jcagent.conf` (the EU console when the agent talks to `*.eu.jumpcloud.com`), loads
+`/opt/jc/client.key` (PKCS#1 or PKCS#8 PEM), and sends `GET /api/systems/{systemKey}` with a
+`Date` header and `Authorization: Signature keyId="system/{systemKey}",headers="request-line date",
+algorithm="rsa-sha256",signature=…` over `GET <path> HTTP/1.1\ndate: <date>`. The client names
+only the adapter and a fixed operation; the systemKey must be 24 hex characters, so nothing from
+the config can change the path. Only the fields Farrier compares leave the helper.
+
+Planned:
+
+- compare with applied policies (where System Context allows reading them)
 - optionally write findings back (for example, a description or attribute) so that dynamic groups and
   policies in JumpCloud perform the remediation
 

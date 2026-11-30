@@ -218,7 +218,9 @@ Done so far: snapshots and diffs (`farrier snapshot create|list|diff|delete`, MC
 
 Done so far: `updates_list` (`farrier updates`) for macOS, Homebrew, the App Store and apps that update with Sparkle.
 `updates_plan` (`farrier plan updates`): Homebrew and App Store updates applied; macOS and Sparkle apps explained.
-Next: the JumpCloud adapter and the adapter SDK.
+`mgmt_status` and `mgmt_compare` (`farrier adapter status|compare`): JumpCloud's record of this Mac, fetched by the helper
+with the agent's device key, compared with local facts.
+Next: JumpCloud write-back (`mgmt_report_plan`, T4) and the adapter SDK.
 
 - `updates_list` and `updates_plan` across macOS, Homebrew, the App Store, and third-party apps
 - JumpCloud adapter: status, compare, and optional write-back of findings

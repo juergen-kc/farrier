@@ -245,6 +245,22 @@ public enum ToolCatalog {
              inputSchema: schema(["keep": ["type": "boolean", "description": "Keep the sysdiagnose in /var/tmp for the user"]]),
              annotations: .init(title: "Summarise a sysdiagnose", readOnlyHint: true, destructiveHint: false,
                                 idempotentHint: false, openWorldHint: false)),
+        Tool(name: "mgmt_status", title: "Management agent status",
+             description: "Read-only: whether this Mac is enrolled in a management plane (JumpCloud), and if so JumpCloud's "
+                 + "record of it: display name, hostname, macOS version, agent version, when the agent last checked in, "
+                 + "whether it's active, and FileVault with whether the recovery key is escrowed. The request is made by "
+                 + "the privileged helper, signed with the JumpCloud agent's own device key (System Context), so no admin "
+                 + "API key is involved. Farrier diagnoses; the management plane enforces.",
+             inputSchema: schema([:]),
+             annotations: .init(title: "Management agent status", readOnlyHint: true, destructiveHint: false,
+                                idempotentHint: true, openWorldHint: true)),
+        Tool(name: "mgmt_compare", title: "Compare with the management plane",
+             description: "Read-only: compares this Mac's own facts with JumpCloud's record of it (macOS version, FileVault, "
+                 + "hostname, how long since the agent last checked in) and says where they disagree, for example a "
+                 + "record that is out of date because the agent hasn't reported since an update.",
+             inputSchema: schema([:]),
+             annotations: .init(title: "Compare with the management plane", readOnlyHint: true, destructiveHint: false,
+                                idempotentHint: true, openWorldHint: true)),
         Tool(name: "updates_list", title: "Pending updates",
              description: "Read-only: pending updates from macOS Software Update (macOS releases, security responses and other "
                  + "Apple software, with whether each restarts the Mac; asks Apple's servers, which can take a minute), Homebrew "
@@ -423,6 +439,10 @@ public enum ToolCatalog {
                                                              quality: try optionalBool(args, "quality") ?? false))
             case "sysdiagnose_summarize":
                 return try result(Operations.sysdiagnose(ctx, keep: try optionalBool(args, "keep") ?? false))
+            case "mgmt_status":
+                return try result(Operations.mgmtStatus(ctx))
+            case "mgmt_compare":
+                return try result(Operations.mgmtCompare(ctx))
             case "updates_list":
                 return try result(Operations.updatesList(ctx, sources: try stringSet(args["sources"], "sources")))
             case "updates_plan":

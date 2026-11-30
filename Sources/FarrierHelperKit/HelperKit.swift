@@ -8,7 +8,7 @@ public enum HelperConstants {
     public static let machService = "dev.farrier.helper"       // launchd label and Mach service
     public static let daemonPlist = "dev.farrier.helper.plist" // Farrier.app/Contents/Library/LaunchDaemons/
     /// Bumped when the XPC protocol changes incompatibly.
-    public static let protocolVersion = 8
+    public static let protocolVersion = 9
     /// What the version handshake compares: the build version AND the protocol, so a protocol change restarts a
     /// running helper even when the version string stays the same (as it does between development builds).
     public static var handshakeVersion: String { "\(FarrierVersion.string)+p\(protocolVersion)" }
@@ -236,6 +236,13 @@ public struct SysdiagnoseReply: Codable, Sendable {
     public init(summary: SysdiagnoseSummary?, error: String?) { self.summary = summary; self.error = error }
 }
 
+/// `adapterRequest`: the management plane's record of this Mac, or why there's none.
+public struct AdapterReply: Codable, Sendable {
+    public let record: DeviceRecord?
+    public let error: String?
+    public init(record: DeviceRecord?, error: String?) { self.record = record; self.error = error }
+}
+
 #if os(macOS)
 /// The XPC interface. Every call carries the client's version (handshake). Replies are JSON (`HelperWire`).
 @objc public protocol FarrierHelperProtocol {
@@ -261,5 +268,8 @@ public struct SysdiagnoseReply: Codable, Sendable {
 
     // Debugging: runs sysdiagnose (minutes) and replies with its summary only.
     func runSysdiagnose(keep: Bool, clientVersion: String, reply: @escaping (Data) -> Void)
+
+    // Management adapters (read-only): a fixed operation, signed with the agent's root-only device key.
+    func adapterRequest(adapter: String, op: String, clientVersion: String, reply: @escaping (Data) -> Void)
 }
 #endif
