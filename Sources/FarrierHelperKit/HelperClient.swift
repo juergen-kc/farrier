@@ -185,7 +185,8 @@ public enum HelperClient {
             h.adapterRequest(adapter: adapter, op: op, clientVersion: HelperConstants.handshakeVersion, reply: r)
         }
         guard let reply = HelperWire.decode(AdapterReply.self, data) else { throw HelperUnavailable.connection("unreadable reply") }
-        guard let record = reply.record else { throw HelperUnavailable.connection(reply.error ?? "no record") }
+        // The helper answered: its error is about JumpCloud, not about reaching the helper.
+        guard let record = reply.record else { throw PlanError(reply.error ?? "no record") }
         return record
     }
 

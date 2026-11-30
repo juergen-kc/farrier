@@ -135,10 +135,13 @@ public enum JumpCloud {
     }
 
     /// This Mac's view against JumpCloud's.
-    public static func compare(_ r: DeviceRecord, facts: [String: FactValue], hostname: String, now: Date = Date()) -> AdapterComparison {
+    /// `hostnames`: this Mac's names (the first is shown); JumpCloud's agent reports the BSD hostname, which can differ
+    /// from the Bonjour name (for example `macos-dev.shared` on a Parallels VM).
+    public static func compare(_ r: DeviceRecord, facts: [String: FactValue], hostnames: [String], now: Date = Date()) -> AdapterComparison {
         var items: [ComparisonItem] = []
         var notes: [String] = []
-        let localOS = facts["os.version"]?.string
+        // `os.version` is sw_vers' object; a plain string is accepted too.
+        let localOS = facts["os.version"]?.object?["productVersion"]?.string ?? facts["os.version"]?.string
         // JumpCloud may report "15.2" for 15.2.0, or the full version: equal when one is a prefix of the other.
         let osAgree: Bool? = { guard let l = localOS, let rv = r.version else { return nil }
             return l == rv || l.hasPrefix(rv + ".") || rv.hasPrefix(l + ".") }()
@@ -149,9 +152,15 @@ public enum JumpCloud {
         let fvAgree: Bool? = (localOn != nil && r.fileVault != nil) ? localOn == r.fileVault : nil
         items.append(.init(check: "FileVault", local: localFV, remote: r.fileVault.map { $0 ? "on" : "off" }, agree: fvAgree,
                            note: r.fileVault == true && r.fileVaultKeyEscrowed == false ? "JumpCloud has no FileVault recovery key for this Mac" : nil))
-        func norm(_ h: String) -> String { h.lowercased().replacingOccurrences(of: ".local", with: "") }
-        let hostAgree: Bool? = r.hostname.map { norm($0) == norm(hostname) }
-        items.append(.init(check: "hostname", local: hostname, remote: r.hostname, agree: hostAgree, note: nil))
+        func norm(_ h: String) -> String {
+            let l = h.lowercased()
+            return l.hasSuffix(".local") ? String(l.dropLast(6)) : l
+        }
+        let names = hostnames.filter { !$0.isEmpty }
+        let match = r.hostname.flatMap { remote in names.first { norm($0) == norm(remote) } }
+        let hostAgree: Bool? = r.hostname == nil || names.isEmpty ? nil : match != nil
+        items.append(.init(check: "hostname", local: match ?? names.first, remote: r.hostname, agree: hostAgree,
+                           note: hostAgree == false ? "this Mac is known by another name in JumpCloud" : nil))
         if let last = r.lastContact, let date = ISO8601DateFormatter.flexible(last) {
             let hours = Int(now.timeIntervalSince(date) / 3_600)
             let stale = hours >= 24

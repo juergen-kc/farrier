@@ -1020,7 +1020,11 @@ struct AdapterCommand: ParsableCommand {
             if json { try Output.json(c); return }
             for i in c.items {
                 let mark = i.agree.map { $0 ? "ok  " : "DIFF" } ?? "?   "
-                print("\(mark) \(i.check): this Mac \(i.local ?? "-"), JumpCloud \(i.remote ?? "-")")
+                if i.local == nil, i.check == "agent last contact" {
+                    print("\(mark) \(i.check): \(i.remote ?? "-")")
+                } else {
+                    print("\(mark) \(i.check): this Mac \(i.local ?? "unknown"), JumpCloud \(i.remote ?? "unknown")")
+                }
                 if let n = i.note { print("     \(n)") }
             }
             for n in c.notes { print("note: \(n)") }

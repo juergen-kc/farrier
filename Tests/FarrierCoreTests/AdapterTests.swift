@@ -92,24 +92,25 @@ import Testing
     @Test func compare() throws {
         let r = try #require(JumpCloud.parseSystem(Data(Self.systemJSON.utf8)))
         let now = ISO8601DateFormatter().date(from: "2026-11-30T12:00:00Z")!
-        let c = JumpCloud.compare(r, facts: ["os.version": .string("15.2.0"), "filevault.status": .string("On")],
-                                  hostname: "JMBP", now: now)
+        let c = JumpCloud.compare(r, facts: ["os.version": .object(["productVersion": .string("15.2.0")]),
+                                                 "filevault.status": .string("On")],
+                                  hostnames: ["other", "JMBP"], now: now)
         let byCheck = Dictionary(uniqueKeysWithValues: c.items.map { ($0.check, $0) })
         #expect(byCheck["macOS version"]?.agree == true)
         #expect(byCheck["FileVault"]?.agree == true)
         #expect(byCheck["FileVault"]?.note?.contains("no FileVault recovery key") == true)
-        #expect(byCheck["hostname"]?.agree == true)
+        #expect(byCheck["hostname"]?.agree == true && byCheck["hostname"]?.local == "JMBP")
         #expect(byCheck["agent last contact"]?.agree == true)
         #expect(c.notes == ["agent version 1.180.0"])
 
         let later = ISO8601DateFormatter().date(from: "2026-12-04T12:00:00Z")!
         let d = JumpCloud.compare(r, facts: ["os.version": .string("15.3"), "filevault.status": .string("Off")],
-                                  hostname: "other", now: later)
+                                  hostnames: ["other"], now: later)
         let m = Dictionary(uniqueKeysWithValues: d.items.map { ($0.check, $0) })
         #expect(m["macOS version"]?.agree == false && m["FileVault"]?.agree == false && m["hostname"]?.agree == false)
         #expect(m["agent last contact"]?.note == "JumpCloud hasn't heard from this Mac for 4 day(s)")
         // Unknown locally: no verdict.
-        let e = JumpCloud.compare(r, facts: [:], hostname: "jmbp", now: now)
+        let e = JumpCloud.compare(r, facts: [:], hostnames: ["jmbp"], now: now)
         #expect(e.items.first { $0.check == "FileVault" }?.agree == nil)
     }
 
@@ -123,7 +124,7 @@ import Testing
             host: { "H" }, applyThroughHelper: { _ in throw OperationError("none") }, actor: "mcp:test")
         ctx.adapterPresence = { AdapterPresence(adapter: "jumpcloud", installed: true, detail: nil) }
         ctx.adapterRecord = { try #require(JumpCloud.parseSystem(Data(Self.systemJSON.utf8))) }
-        ctx.localHostname = { "jmbp.local" }
+        ctx.localHostnames = { ["jmbp.local"] }
         let s = ToolCatalog.call("mgmt_status", arguments: [:], context: ctx)
         #expect(s.isError != true)
         #expect(s.structuredContent?.objectValue?["record"]?.objectValue?["agentVersion"]?.stringValue == "1.180.0")

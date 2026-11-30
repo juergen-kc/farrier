@@ -87,8 +87,12 @@ public struct FarrierContext {
         throw OperationError("management adapters need macOS and Farrier.app's helper")
         #endif
     }
-    /// This Mac's hostname, as management agents report it.
-    public var localHostname: () -> String = { ProcessInfo.processInfo.hostName }
+    /// This Mac's names: the BSD hostname (what `hostname` prints, which management agents report), then the network name.
+    public var localHostnames: () -> [String] = {
+        var buf = [CChar](repeating: 0, count: 256)
+        let bsd = gethostname(&buf, buf.count) == 0 ? String(cString: buf) : ""
+        return [bsd, ProcessInfo.processInfo.hostName]
+    }
     /// Saved snapshots of the inventory and settings.
     public var snapshots: SnapshotStore = .default
     /// The privileged helper's scan of system locations, and its root-only quarantine.
@@ -534,7 +538,7 @@ public enum Operations {
         guard presence.installed else { throw OperationError(presence.detail ?? "no management agent on this Mac") }
         let record: DeviceRecord
         do { record = try ctx.adapterRecord() } catch { throw OperationError("can't get JumpCloud's record: \(error)") }
-        return JumpCloud.compare(record, facts: ctx.collectFacts().facts, hostname: ctx.localHostname())
+        return JumpCloud.compare(record, facts: ctx.collectFacts().facts, hostnames: ctx.localHostnames())
     }
 
     // MARK: Updates
