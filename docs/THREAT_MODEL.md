@@ -197,4 +197,4 @@ hostnames, serial numbers, Wi-Fi network names, app lists and file paths. Mitiga
 - Should the helper refuse to run while the user session is locked or fast-user-switched?
 - Other MCP clients (Claude Desktop, others): process chain, session check, timeouts and confirmation behaviour.
   So far, only Claude Code has been tested.
-- What can a device modify about itself under JumpCloud's System Context? Farrier writes only custom attributes, and checks by reading them back. The fields a device may change aren't documented in the material we could read.
+- What else can a device modify about itself under JumpCloud's System Context? Custom attributes work: tested on a real account, with the read-back confirming them. Farrier writes nothing else. The full list of fields a device may change isn't documented in the material we could read.

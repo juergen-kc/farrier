@@ -273,4 +273,5 @@ failing.
   3. Read back the PUT reply, or failing that a fresh `GET`, to confirm the values were stored.
 
   If the record's attributes can't be read, nothing is written.
-- **Checked:** against a JumpCloud account on macOS 27.2.1, agent 2.219.0.
+- **Checked:** against a JumpCloud account on macOS 27.2.1, agent 2.219.0, including write-back: System Context let
+  the device write its own custom attributes, and the read-back confirmed them.
