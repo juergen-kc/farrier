@@ -76,6 +76,15 @@ struct UpdatesTests {
         #expect(broken.sources[0].detail == "brew outdated: exit 1: Error: no such tap")
     }
 
+    @Test func userToolsGetAHomeAndNoAutoUpdate() throws {
+        let r = ProcessRunner.forUserTools(home: "/Users/someone", user: "someone")
+        #expect(r.extraEnvironment["HOME"] == "/Users/someone" && r.extraEnvironment["HOMEBREW_NO_AUTO_UPDATE"] == "1")
+        #expect(r.extraEnvironment["PATH"]?.hasPrefix("/opt/homebrew/bin:") == true)
+        // The environment actually reaches the command (and LANG=C stays).
+        let out = ProcessRunner(extraEnvironment: ["HOME": "/tmp/farrier-home"]).run("/usr/bin/env", [], timeout: 5)?.stdout ?? ""
+        #expect(out.contains("HOME=/tmp/farrier-home") && out.contains("LANG=C"))
+    }
+
     @Test func mcpTool() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("farrier-ctx-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }

@@ -107,9 +107,12 @@ public enum UpdatesCollector {
 
     /// `only`: a subset of `sources` (nil: all). macOS asks Apple's servers (slow); Homebrew reads its local
     /// index (as of the last `brew update`); mas asks the App Store.
+    /// `userRunner` runs Homebrew and mas, which need the user's environment (HOME); `runner` runs softwareupdate.
     public static func run(only: Set<String>? = nil, runner: CommandRunning = ProcessRunner(),
+                           userRunner: CommandRunning? = nil,
                            brewPaths: [String] = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"],
                            masPaths: [String] = ["/opt/homebrew/bin/mas", "/usr/local/bin/mas"]) -> UpdatesReport {
+        let userRunner = userRunner ?? (runner is ProcessRunner ? ProcessRunner.forUserTools() : runner)
         var updates: [PendingUpdate] = []
         var status: [UpdatesReport.SourceStatus] = []
         func want(_ s: String) -> Bool { only?.contains(s) ?? true }
@@ -129,7 +132,7 @@ public enum UpdatesCollector {
             if let brew = firstExisting(brewPaths) {
                 // Reads the local index; it doesn't update it (that's `brew update`'s job, and it changes things).
                 // The JSON decides, not the exit status: brew can exit non-zero while still listing what's outdated.
-                let r = runner.run(brew, ["outdated", "--json=v2"], timeout: 120)
+                let r = userRunner.run(brew, ["outdated", "--json=v2"], timeout: 120)
                 if let r, let found = UpdateParsers.homebrew(r.stdout) {
                     updates += found
                     status.append(.init(source: "homebrew", status: "checked", detail: "as of the last `brew update`"))
@@ -145,7 +148,7 @@ public enum UpdatesCollector {
         }
         if want("appStore") {
             if let mas = firstExisting(masPaths) {
-                if let r = runner.run(mas, ["outdated"], timeout: 120), r.status == 0 {
+                if let r = userRunner.run(mas, ["outdated"], timeout: 120), r.status == 0 {
                     updates += UpdateParsers.mas(r.stdout)
                     status.append(.init(source: "appStore", status: "checked", detail: nil))
                 } else {
