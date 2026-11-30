@@ -45,7 +45,7 @@ All logic lives here, with no MCP or CLI code. Its modules:
 | `Quarantine` | Move items aside, restore them, and expire them. |
 | `Journal` | Append-only, hash-chained JSONL log of every applied action. |
 | `Snapshot` | Serialize the inventory, and diff two snapshots. |
-| `Adapters` | `ManagementAdapter` protocol for JumpCloud, and others later. |
+| `Adapters` | `ManagementAdapter` protocol, registry and standard comparison; JumpCloud. See docs/ADAPTERS.md. |
 | `HelperClient` | Typed XPC client for the helper. |
 
 Collectors use native APIs where public ones exist, such as Security (`SecStaticCode`),
@@ -402,14 +402,28 @@ profile enforces a setting:
 
 ## Management adapters
 
+An adapter has two halves (docs/ADAPTERS.md is the contributor guide):
+
 ```swift
-protocol ManagementAdapter {
-    static var id: String { get }
-    func detect() async -> AdapterPresence          // is this device enrolled?
-    func deviceRecord() async throws -> DeviceRecord
-    func report(findings: [Finding]) async throws   // optional write-back
+// FarrierCore: runs in the CLI and MCP server, tested on Linux.
+public protocol ManagementAdapter {
+    static var id: String { get }                  // "jumpcloud"
+    static var displayName: String { get }
+    static func detect() -> AdapterPresence        // agent installed? no root, no network
+    static var operations: Set<String> { get }     // fixed names the helper may perform
+    static func compare(_ record: DeviceRecord, facts: [String: FactValue], hostnames: [String], now: Date) -> AdapterComparison
+}
+
+// farrier-helper: reads root-only credentials and makes the request.
+protocol PrivilegedAdapter {
+    associatedtype Core: ManagementAdapter
+    static var hosts: Set<String> { get }          // HTTPS only, no redirects
+    static func perform(_ op: String) throws -> DeviceRecord
 }
 ```
+
+`ManagementAdapters.all` and `AdapterRequest.adapters` register them; `mgmt_status` and `mgmt_compare` iterate over
+the registry.
 
 **JumpCloud (reference adapter).** It uses System Context Authorization: requests are signed
 with the JumpCloud agent's device key, so no admin API key lives on the machine. The key

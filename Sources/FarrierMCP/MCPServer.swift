@@ -246,8 +246,8 @@ public enum ToolCatalog {
              annotations: .init(title: "Summarise a sysdiagnose", readOnlyHint: true, destructiveHint: false,
                                 idempotentHint: false, openWorldHint: false)),
         Tool(name: "mgmt_status", title: "Management agent status",
-             description: "Read-only: whether this Mac is enrolled in a management plane (JumpCloud), and if so JumpCloud's "
-                 + "record of it: display name, hostname, macOS version, agent version, when the agent last checked in, "
+             description: "Read-only: for each management adapter (currently JumpCloud), whether its agent is installed, and "
+                 + "if so the management plane's record of this Mac: display name, hostname, macOS version, agent version, when the agent last checked in, "
                  + "whether it's active, and FileVault with whether the recovery key is escrowed. The request is made by "
                  + "the privileged helper, signed with the JumpCloud agent's own device key (System Context), so no admin "
                  + "API key is involved. Farrier diagnoses; the management plane enforces.",
@@ -255,10 +255,11 @@ public enum ToolCatalog {
              annotations: .init(title: "Management agent status", readOnlyHint: true, destructiveHint: false,
                                 idempotentHint: true, openWorldHint: true)),
         Tool(name: "mgmt_compare", title: "Compare with the management plane",
-             description: "Read-only: compares this Mac's own facts with JumpCloud's record of it (macOS version, FileVault, "
+             description: "Read-only: compares this Mac's own facts with a management plane's record of it (macOS version, FileVault, "
                  + "hostname, how long since the agent last checked in) and says where they disagree, for example a "
-                 + "record that is out of date because the agent hasn't reported since an update.",
-             inputSchema: schema([:]),
+                 + "record that is out of date because the agent hasn't reported since an update. `adapter` picks one "
+                 + "(e.g. `jumpcloud`); by default the only one installed.",
+             inputSchema: schema(["adapter": ["type": "string", "description": "Adapter id, e.g. jumpcloud"]]),
              annotations: .init(title: "Compare with the management plane", readOnlyHint: true, destructiveHint: false,
                                 idempotentHint: true, openWorldHint: true)),
         Tool(name: "updates_list", title: "Pending updates",
@@ -442,7 +443,7 @@ public enum ToolCatalog {
             case "mgmt_status":
                 return try result(Operations.mgmtStatus(ctx))
             case "mgmt_compare":
-                return try result(Operations.mgmtCompare(ctx))
+                return try result(Operations.mgmtCompare(ctx, adapter: try optionalString(args, "adapter")))
             case "updates_list":
                 return try result(Operations.updatesList(ctx, sources: try stringSet(args["sources"], "sources")))
             case "updates_plan":

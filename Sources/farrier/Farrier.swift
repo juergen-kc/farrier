@@ -979,51 +979,59 @@ struct AdapterCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "adapter",
         abstract: "Compare this Mac with its management plane (JumpCloud).",
-        discussion: "Read-only. The helper asks JumpCloud for this Mac's record, signed with the JumpCloud agent's device key; no admin API key is needed.",
+        discussion: "Read-only. The helper asks the management plane for this Mac's record, signed with the agent's own device key; no admin API key is needed. Adapters: \(ManagementAdapters.all.map { $0.id }.joined(separator: ", ")).",
         subcommands: [Status.self, Compare.self]
     )
 
     struct Status: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Is the JumpCloud agent here, and what does JumpCloud have on record?")
+        static let configuration = CommandConfiguration(abstract: "Which management agents are here, and what do they have on record?")
         @Flag(help: "Output JSON.") var json = false
         @OptionGroup var redaction: RedactOption
 
         func run() throws {
             redaction.apply()
-            let s = Operations.mgmtStatus(FarrierContext.live(actor: "cli"))
-            if json { try Output.json(s); return }
-            guard s.presence.installed else { print(s.presence.detail ?? "no management agent"); return }
-            print("JumpCloud agent: installed")
-            if let e = s.error { print("record: unavailable (\(e))"); throw ExitCode(1) }
-            guard let r = s.record else { return }
-            print("system id:     \(r.id)")
-            if let v = r.displayName { print("display name:  \(v)") }
-            if let v = r.hostname { print("hostname:      \(v)") }
-            if r.os != nil || r.version != nil { print("os:            \([r.os, r.version].compactMap { $0 }.joined(separator: " "))") }
-            if let v = r.agentVersion { print("agent version: \(v)") }
-            if let v = r.lastContact { print("last contact:  \(v)") }
-            if let v = r.active { print("active:        \(v ? "yes" : "no")") }
-            if let v = r.fileVault {
-                print("FileVault:     \(v ? "on" : "off")\(r.fileVaultKeyEscrowed.map { $0 ? ", recovery key escrowed" : ", recovery key NOT escrowed" } ?? "")")
+            let out = Operations.mgmtStatus(FarrierContext.live(actor: "cli"))
+            if json { try Output.json(out); return }
+            var failed = false
+            for (i, s) in out.adapters.enumerated() {
+                if i > 0 { print("") }
+                let name = ManagementAdapters.adapter(s.presence.adapter)?.displayName ?? s.presence.adapter
+                guard s.presence.installed else { print("\(name): \(s.presence.detail ?? "not installed")"); continue }
+                print("\(name) agent: installed")
+                if let e = s.error { print("record: unavailable (\(e))"); failed = true; continue }
+                guard let r = s.record else { continue }
+                print("system id:     \(r.id)")
+                if let v = r.displayName { print("display name:  \(v)") }
+                if let v = r.hostname { print("hostname:      \(v)") }
+                if r.os != nil || r.version != nil { print("os:            \([r.os, r.version].compactMap { $0 }.joined(separator: " "))") }
+                if let v = r.agentVersion { print("agent version: \(v)") }
+                if let v = r.lastContact { print("last contact:  \(v)") }
+                if let v = r.active { print("active:        \(v ? "yes" : "no")") }
+                if let v = r.fileVault {
+                    print("FileVault:     \(v ? "on" : "off")\(r.fileVaultKeyEscrowed.map { $0 ? ", recovery key escrowed" : ", recovery key NOT escrowed" } ?? "")")
+                }
             }
+            if failed { throw ExitCode(1) }
         }
     }
 
     struct Compare: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Where this Mac's facts and JumpCloud's record disagree.")
+        static let configuration = CommandConfiguration(abstract: "Where this Mac's facts and the management plane's record disagree.")
+        @Option(help: "Adapter id (default: the only one installed).") var adapter: String?
         @Flag(help: "Output JSON.") var json = false
         @OptionGroup var redaction: RedactOption
 
         func run() throws {
             redaction.apply()
-            let c = try DebugCommand.run { try Operations.mgmtCompare(FarrierContext.live(actor: "cli")) }
+            let c = try DebugCommand.run { try Operations.mgmtCompare(FarrierContext.live(actor: "cli"), adapter: adapter) }
             if json { try Output.json(c); return }
+            let name = ManagementAdapters.adapter(c.adapter)?.displayName ?? c.adapter
             for i in c.items {
                 let mark = i.agree.map { $0 ? "ok  " : "DIFF" } ?? "?   "
                 if i.local == nil, i.check == "agent last contact" {
                     print("\(mark) \(i.check): \(i.remote ?? "-")")
                 } else {
-                    print("\(mark) \(i.check): this Mac \(i.local ?? "unknown"), JumpCloud \(i.remote ?? "unknown")")
+                    print("\(mark) \(i.check): this Mac \(i.local ?? "unknown"), \(name) \(i.remote ?? "unknown")")
                 }
                 if let n = i.note { print("     \(n)") }
             }

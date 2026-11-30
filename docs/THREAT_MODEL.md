@@ -33,7 +33,8 @@
    This is the only channel the agent can't speak through. The prompt text is derived from the plan inside
    Farrier.
 4. **Farrier ↔ rule packs.** Bundled packs are signed with the release. User packs are restricted.
-5. **Farrier ↔ management plane.** JumpCloud API calls signed with the device key.
+5. **Farrier ↔ management plane.** Management-plane calls authenticated as the device (JumpCloud: signed with the
+   agent's device key), made only by the helper. See T-9.
 
 ## Threats and mitigations
 
@@ -150,6 +151,17 @@
 ### T-8. Denial of service and accidents
 - Scans have time and size budgets. The helper rate-limits privileged verbs.
 - If quarantine is on another volume, items are skipped, never copied and then deleted.
+
+### T-9. Management adapters as a confused deputy
+The helper holds credentials an ordinary user can't read: the JumpCloud agent's device key. A local process that
+can reach the helper could try to use those credentials for its own requests, or to send them elsewhere.
+- The client sends only an adapter id and an operation name. Both are looked up in fixed tables (`ManagementAdapter.operations`, `AdapterRequest.adapters`); unknown names are refused.
+- The helper builds every request itself. It takes the host from a fixed allowlist per adapter (`PrivilegedAdapter.hosts`), allows HTTPS only, and doesn't follow redirects, so a signed request can't be sent to another host.
+- Identifiers read from the agent's config are validated before they go into a path (JumpCloud's `systemKey` must be 24 hex characters).
+- Only parsed fields come back (`DeviceRecord`), never a raw body or a credential.
+- Adapters authenticate as the device only. No admin API key is ever stored on the Mac (docs/ADAPTERS.md, Rules).
+- The same caller checks as every other privileged verb apply: a console session, and the code-signing requirement on the XPC connection.
+- Residual risk: a process that already runs as root can read the agent's key itself. Farrier doesn't protect against that.
 
 ## Privacy: what leaves the machine
 

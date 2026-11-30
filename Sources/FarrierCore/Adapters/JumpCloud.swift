@@ -1,73 +1,21 @@
 import Foundation
 
-/// What a management plane knows about this Mac (docs/ARCHITECTURE.md, Management adapters).
-public struct DeviceRecord: Codable, Sendable, Equatable {
-    public let id: String
-    public let displayName: String?
-    public let hostname: String?
-    public let os: String?
-    public let version: String?
-    public let agentVersion: String?
-    /// ISO 8601, as the management plane reports it.
-    public let lastContact: String?
-    public let active: Bool?
-    public let fileVault: Bool?
-    public let fileVaultKeyEscrowed: Bool?
-
-    public init(id: String, displayName: String? = nil, hostname: String? = nil, os: String? = nil, version: String? = nil,
-                agentVersion: String? = nil, lastContact: String? = nil, active: Bool? = nil, fileVault: Bool? = nil,
-                fileVaultKeyEscrowed: Bool? = nil) {
-        self.id = id; self.displayName = displayName; self.hostname = hostname; self.os = os; self.version = version
-        self.agentVersion = agentVersion; self.lastContact = lastContact; self.active = active; self.fileVault = fileVault
-        self.fileVaultKeyEscrowed = fileVaultKeyEscrowed
-    }
-}
-
-/// `mgmt_status`: whether the agent is here, and if so what the management plane has on record.
-public struct AdapterStatus: Codable, Sendable {
-    public let presence: AdapterPresence
-    public let record: DeviceRecord?
-    public let error: String?
-    public init(presence: AdapterPresence, record: DeviceRecord?, error: String?) {
-        self.presence = presence; self.record = record; self.error = error
-    }
-}
-
-public struct AdapterPresence: Codable, Sendable, Equatable {
-    public let adapter: String
-    /// The management agent is installed on this Mac.
-    public let installed: Bool
-    public let detail: String?
-    public init(adapter: String, installed: Bool, detail: String?) { self.adapter = adapter; self.installed = installed; self.detail = detail }
-}
-
-public struct ComparisonItem: Codable, Sendable, Equatable {
-    public let check: String
-    public let local: String?
-    public let remote: String?
-    /// nil: one side unknown.
-    public let agree: Bool?
-    public let note: String?
-}
-
-public struct AdapterComparison: Codable, Sendable {
-    public let adapter: String
-    public let items: [ComparisonItem]
-    public let notes: [String]
-}
-
 /// JumpCloud through System Context Authorization: the agent's device key signs each request, so no admin API key
 /// lives on the Mac. The key (`/opt/jc/client.key`) and config are root-only, so the helper makes the request; this
 /// part builds and checks everything that doesn't need root, and is tested on Linux.
-public enum JumpCloud {
+public enum JumpCloud: ManagementAdapter {
     public static let id = "jumpcloud"
+    public static let displayName = "JumpCloud"
+    public static let operations: Set<String> = ["deviceRecord"]
     public static let agentDirectory = "/opt/jc"
     public static let configPath = "/opt/jc/jcagent.conf"
     public static let keyPath = "/opt/jc/client.key"
     public static let launchDaemon = "/Library/LaunchDaemons/com.jumpcloud.darwin-agent.plist"
 
     /// Installed: the agent's LaunchDaemon or folder exists (both readable without root).
-    public static func detect(fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> AdapterPresence {
+    public static func detect() -> AdapterPresence { detect(fileExists: { FileManager.default.fileExists(atPath: $0) }) }
+
+    public static func detect(fileExists: (String) -> Bool) -> AdapterPresence {
         let installed = fileExists(launchDaemon) || fileExists(agentDirectory)
         return AdapterPresence(adapter: id, installed: installed,
                                detail: installed ? nil : "the JumpCloud agent isn't installed (no \(launchDaemon))")
@@ -134,42 +82,10 @@ public enum JumpCloud {
         return DER.unwrapPKCS8RSA(der)
     }
 
-    /// This Mac's view against JumpCloud's.
-    /// `hostnames`: this Mac's names (the first is shown); JumpCloud's agent reports the BSD hostname, which can differ
-    /// from the Bonjour name (for example `macos-dev.shared` on a Parallels VM).
-    public static func compare(_ r: DeviceRecord, facts: [String: FactValue], hostnames: [String], now: Date = Date()) -> AdapterComparison {
-        var items: [ComparisonItem] = []
-        var notes: [String] = []
-        // `os.version` is sw_vers' object; a plain string is accepted too.
-        let localOS = facts["os.version"]?.object?["productVersion"]?.string ?? facts["os.version"]?.string
-        // JumpCloud may report "15.2" for 15.2.0, or the full version: equal when one is a prefix of the other.
-        let osAgree: Bool? = { guard let l = localOS, let rv = r.version else { return nil }
-            return l == rv || l.hasPrefix(rv + ".") || rv.hasPrefix(l + ".") }()
-        items.append(.init(check: "macOS version", local: localOS, remote: r.version, agree: osAgree,
-                           note: osAgree == false ? "JumpCloud's record is out of date, or the agent hasn't reported since the update" : nil))
-        let localFV = facts["filevault.status"]?.string
-        let localOn: Bool? = localFV.map { $0 == "On" || $0 == "Encrypting" }
-        let fvAgree: Bool? = (localOn != nil && r.fileVault != nil) ? localOn == r.fileVault : nil
-        items.append(.init(check: "FileVault", local: localFV, remote: r.fileVault.map { $0 ? "on" : "off" }, agree: fvAgree,
-                           note: r.fileVault == true && r.fileVaultKeyEscrowed == false ? "JumpCloud has no FileVault recovery key for this Mac" : nil))
-        func norm(_ h: String) -> String {
-            let l = h.lowercased()
-            return l.hasSuffix(".local") ? String(l.dropLast(6)) : l
-        }
-        let names = hostnames.filter { !$0.isEmpty }
-        let match = r.hostname.flatMap { remote in names.first { norm($0) == norm(remote) } }
-        let hostAgree: Bool? = r.hostname == nil || names.isEmpty ? nil : match != nil
-        items.append(.init(check: "hostname", local: match ?? names.first, remote: r.hostname, agree: hostAgree,
-                           note: hostAgree == false ? "this Mac is known by another name in JumpCloud" : nil))
-        if let last = r.lastContact, let date = ISO8601DateFormatter.flexible(last) {
-            let hours = Int(now.timeIntervalSince(date) / 3_600)
-            let stale = hours >= 24
-            items.append(.init(check: "agent last contact", local: nil, remote: last, agree: !stale,
-                               note: stale ? "JumpCloud hasn't heard from this Mac for \(hours / 24) day(s)" : nil))
-        }
-        if r.active == false { notes.append("JumpCloud shows this Mac as inactive") }
-        if let agent = r.agentVersion { notes.append("agent version \(agent)") }
-        return AdapterComparison(adapter: id, items: items, notes: notes)
+    /// The standard comparison (`DeviceComparison`); JumpCloud reports the BSD hostname, which can differ from the
+    /// Bonjour name (for example `macos-dev.shared` on a Parallels VM), so all of this Mac's names are tried.
+    public static func compare(_ r: DeviceRecord, facts: [String: FactValue], hostnames: [String], now: Date) -> AdapterComparison {
+        DeviceComparison.standard(r, adapter: id, name: displayName, facts: facts, hostnames: hostnames, now: now)
     }
 }
 
