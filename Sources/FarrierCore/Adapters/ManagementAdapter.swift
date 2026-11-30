@@ -14,8 +14,15 @@ public protocol ManagementAdapter {
     static func detect() -> AdapterPresence
     /// The operations the helper may perform for this adapter. Fixed names; the helper picks host and path.
     static var operations: Set<String> { get }
+    /// Operations that change the management plane (`MgmtReport.operation`). Only through a T4 plan the user approves
+    /// on the Mac; the helper refuses them otherwise. Empty for a read-only adapter (the default).
+    static var writeOperations: Set<String> { get }
     /// This Mac's facts against the record. Most adapters use `DeviceComparison.standard` and add their own items.
     static func compare(_ record: DeviceRecord, facts: [String: FactValue], hostnames: [String], now: Date) -> AdapterComparison
+}
+
+extension ManagementAdapter {
+    public static var writeOperations: Set<String> { [] }
 }
 
 /// The registered adapters. Add yours here (and its privileged half in the helper's `AdapterRequest`).

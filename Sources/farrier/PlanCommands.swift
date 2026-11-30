@@ -69,7 +69,7 @@ struct PlanCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "plan",
         abstract: "Make and inspect plans. Nothing changes until `farrier apply`.",
-        subcommands: [PlanPosture.self, PlanCleanup.self, PlanExpire.self, PlanUpdates.self, PlanShow.self, PlanList.self]
+        subcommands: [PlanPosture.self, PlanCleanup.self, PlanExpire.self, PlanUpdates.self, PlanReport.self, PlanShow.self, PlanList.self]
     )
 }
 
@@ -208,6 +208,43 @@ struct PlanExpire: ParsableCommand {
             for s in out.skipped { print("  \(s.reason)") }
         }
         if let plan = out.plan { print("\nreview it, then run: farrier apply \(plan.id.prefix(8))") }
+    }
+}
+
+struct PlanReport: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "report",
+        abstract: "Plan writing the posture result to the management plane (JumpCloud).",
+        discussion: """
+        Runs the posture check and plans writing its result into this Mac's record as custom attributes \
+        (farrierPosture, farrierFailCount, farrierFailing, farrierCheckedAt), so the management plane's groups and \
+        policies can act on it. Other attributes are kept. Applying it asks for Touch ID or your password (T4).
+        """
+    )
+
+    @Option(help: "Adapter id (default: the only one installed).") var adapter: String?
+    @Flag(help: "Output JSON.") var json = false
+    @OptionGroup var redaction: RedactOption
+
+    func run() throws {
+        redaction.apply()
+        let out: PlanOutput
+        do {
+            out = try Operations.planMgmtReport(FarrierContext.live(actor: "cli"), adapter: adapter)
+        } catch let error as OperationError {
+            note("\(error)")
+            throw ExitCode(2)
+        }
+        if json {
+            try Output.json(out)
+            return
+        }
+        if let plan = out.plan {
+            printPlan(plan)
+            print("\nreview it, then run: farrier apply \(plan.id.prefix(8))")
+        } else {
+            print(out.next)
+        }
     }
 }
 

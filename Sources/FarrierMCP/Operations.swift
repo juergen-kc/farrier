@@ -534,9 +534,8 @@ public enum Operations {
         })
     }
 
-    /// This Mac's facts against a management plane's record: macOS version, FileVault, hostname, last check-in.
-    /// `adapter`: which one; by default the only one whose agent is installed.
-    public static func mgmtCompare(_ ctx: FarrierContext, adapter: String? = nil) throws -> AdapterComparison {
+    /// The adapter to use: the one named, or else the only one whose agent is installed.
+    static func selectAdapter(_ ctx: FarrierContext, _ adapter: String?) throws -> any ManagementAdapter.Type {
         let presences = ctx.adapterPresences()
         let presence: AdapterPresence
         if let adapter {
@@ -557,9 +556,39 @@ public enum Operations {
             presence = only
         }
         guard let type = ManagementAdapters.adapter(presence.adapter) else { throw OperationError("unknown adapter \(presence.adapter)") }
+        return type
+    }
+
+    /// This Mac's facts against a management plane's record: macOS version, FileVault, hostname, last check-in.
+    /// `adapter`: which one; by default the only one whose agent is installed.
+    public static func mgmtCompare(_ ctx: FarrierContext, adapter: String? = nil) throws -> AdapterComparison {
+        let type = try selectAdapter(ctx, adapter)
         let record: DeviceRecord
         do { record = try ctx.adapterRecord(type.id) } catch { throw OperationError("can't get \(type.displayName)'s record: \(error)") }
         return type.compare(record, facts: ctx.collectFacts().facts, hostnames: ctx.localHostnames(), now: Date())
+    }
+
+    /// Plans writing the posture result into the management plane's record of this Mac (T4). Nothing is written until
+    /// it's applied, which asks the user on the Mac; then the helper sends it with the agent's device key.
+    public static func planMgmtReport(_ ctx: FarrierContext, adapter: String? = nil, now: Date = Date()) throws -> PlanOutput {
+        let type = try selectAdapter(ctx, adapter)
+        guard type.writeOperations.contains(MgmtReport.operation) else {
+            throw OperationError("\(type.displayName) has no write-back")
+        }
+        let posture = try posture(ctx)
+        let parameters = MgmtReport.parameters(adapter: type.id, findings: posture.findings, checkedAt: now)
+        let plan: Plan
+        do { plan = try Planner.planMgmtReport(parameters, host: ctx.host(), now: now) } catch let e as PlanError {
+            throw OperationError(e.description)
+        }
+        let url = try ctx.plans.save(plan)
+        let hash = try plan.hash().hexString
+        try? ctx.journal.append(JournalRecord(time: plan.createdAt, actor: ctx.actor, planID: plan.id, planHash: hash,
+                                              ruleID: plan.items.first?.ruleID, action: plan.items.first?.action,
+                                              outcome: "planned", detail: plan.items.first?.description))
+        return PlanOutput(plan: plan, planHash: hash, skipped: [], path: url.path,
+                          next: "review it with the user; applying it asks them for Touch ID or their password on this Mac, "
+                              + "then writes the attributes to \(type.displayName)")
     }
 
     // MARK: Updates

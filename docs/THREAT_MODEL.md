@@ -161,6 +161,7 @@ can reach the helper could try to use those credentials for its own requests, or
 - Only parsed fields come back (`DeviceRecord`), never a raw body or a credential.
 - Adapters authenticate as the device only. No admin API key is ever stored on the Mac (docs/ADAPTERS.md, Rules).
 - The same caller checks as every other privileged verb apply: a console session, and the code-signing requirement on the XPC connection.
+- Writes to the management plane (`mgmt.report`) reach the helper only as items of a plan whose T4 approval it has verified. There is no XPC verb for them. The values are the plan's parameters, which the approval prompt shows. The helper validates them again: a fixed set of keys, rule ids only, and consistent counts. It writes only attributes named `farrier…`, keeps all others, and reads them back.
 - Residual risk: a process that already runs as root can read the agent's key itself. Farrier doesn't protect against that.
 
 ## Privacy: what leaves the machine
@@ -196,4 +197,4 @@ hostnames, serial numbers, Wi-Fi network names, app lists and file paths. Mitiga
 - Should the helper refuse to run while the user session is locked or fast-user-switched?
 - Other MCP clients (Claude Desktop, others): process chain, session check, timeouts and confirmation behaviour.
   So far, only Claude Code has been tested.
-- What is the JumpCloud write-back scope, and what can a device actually modify about itself?
+- What else can a device modify about itself under JumpCloud's System Context? Custom attributes work: tested on a real account, with the read-back confirming them. Farrier writes nothing else. The full list of fields a device may change isn't documented in the material we could read.

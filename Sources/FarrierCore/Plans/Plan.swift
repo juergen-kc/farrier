@@ -54,6 +54,13 @@ public struct PlanItem: Codable, Sendable, Equatable {
             guard let name = try? UpdateItemRules.validate(action.id, parameters) else { return action.summary }
             return "\(action.summary): \(name)"
         }
+        if action.id.hasPrefix("mgmt.") {
+            guard let r = try? MgmtReport.validate(parameters) else { return action.summary }
+            let name = ManagementAdapters.adapter(r.adapter)?.displayName ?? r.adapter
+            let detail = r.failCount == 0 ? "pass, no failing rules"
+                : "fail, \(r.failCount) failing (\(r.failing.joined(separator: ", "))\(r.failCount > r.failing.count ? ", …" : ""))"
+            return "\(action.summary) in \(name): \(detail), checked \(r.checkedAt)"
+        }
         if action.id.hasPrefix("cleanup.") {
             guard let p = try? CleanupItemRules.validate(parameters) else { return action.summary }
             return "\(action.summary): \(p.path)"
@@ -136,6 +143,8 @@ public struct Plan: Codable, Sendable, Equatable {
                 _ = try UndoRules.validate(item.parameters)
             } else if action.id.hasPrefix("update.") {
                 _ = try UpdateItemRules.validate(action.id, item.parameters)
+            } else if action.id.hasPrefix("mgmt.") {
+                _ = try MgmtReport.validate(item.parameters)
             } else if action.id.hasPrefix("cleanup.") {
                 _ = try CleanupItemRules.validate(item.parameters)
             } else if action.id.hasPrefix("quarantine.") {
@@ -185,7 +194,7 @@ public struct RemediationAction: Sendable, Equatable {
     public var privileged = false
     /// Exceptions carry their scope as parameters, undo actions the plan they reverse; everything else is fully
     /// described by the action.
-    public var takesParameters: Bool { id.hasPrefix("exception.") || id.hasPrefix("cleanup.") || id.hasPrefix("quarantine.") || id.hasPrefix("update.") || reverses != nil }
+    public var takesParameters: Bool { id.hasPrefix("exception.") || id.hasPrefix("cleanup.") || id.hasPrefix("quarantine.") || id.hasPrefix("update.") || id.hasPrefix("mgmt.") || reverses != nil }
 }
 
 public enum RemediationCatalog {
@@ -292,7 +301,14 @@ public enum RemediationCatalog {
         id: "update.appStore", tier: .t2, fact: "updates.pending", compliantValues: [], managedPayloadTypes: [],
         managedDeclarationTypes: [], managedPreference: nil, summary: "Update the App Store app")
 
-    public static let all: [RemediationAction] = [updateHomebrew, updateHomebrewCask, updateAppStore,firewallEnable, firewallStealthEnable, gatekeeperEnable, securityAutoInstall,
+    /// Writes the posture result into the management plane's record of this Mac (`MgmtReport`). T4: it changes
+    /// something outside the Mac, which the management plane's groups and policies may act on. The helper sends it,
+    /// signed with the agent's device key, after the approval.
+    public static let mgmtReport = RemediationAction(
+        id: "mgmt.report", tier: .t4, fact: "posture.findings", compliantValues: [], managedPayloadTypes: [],
+        managedDeclarationTypes: [], managedPreference: nil, summary: "Record the posture result")
+
+    public static let all: [RemediationAction] = [mgmtReport, updateHomebrew, updateHomebrewCask, updateAppStore,firewallEnable, firewallStealthEnable, gatekeeperEnable, securityAutoInstall,
                                                   exceptionAdd, exceptionRemove, cleanupQuarantine, quarantineExpire,
                                                   cleanupQuarantineSystem, quarantineRestoreSystem, quarantineExpireSystem,
                                                   firewallRestore, firewallStealthRestore, securityAutoInstallRestore]
@@ -315,6 +331,8 @@ public enum RemediationCatalog {
             return "the items were deleted for good; there is no undo"
         case updateHomebrew.id, updateHomebrewCask.id, updateAppStore.id:
             return "an update isn't undone; Homebrew keeps the old version until `brew cleanup`"
+        case mgmtReport.id:
+            return "a later report overwrites it; Farrier doesn't remove the attributes (delete them in the management console)"
         case cleanupQuarantineSystem.id:
             return "put it back with `farrier restore`"
         case quarantineRestoreSystem.id:

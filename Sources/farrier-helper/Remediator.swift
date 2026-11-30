@@ -66,6 +66,15 @@ enum Remediator {
                                set: ["--setstealthmode", "on"], parse: Parsers.firewallStealthMode)
         case RemediationCatalog.exceptionAdd.id, RemediationCatalog.exceptionRemove.id:
             return changeException(item, planID: planID, adding: action.id == RemediationCatalog.exceptionAdd.id, result)
+        case RemediationCatalog.mgmtReport.id:
+            // The values come from the approved plan; validated again here, never trusted as text.
+            do {
+                let report = try MgmtReport.validate(item.parameters)
+                let written = try AdapterRequest.report(report)
+                return result(.applied, "wrote \(written)")
+            } catch {
+                return result(.failed, "\(error)")
+            }
         default:
             return result(.refused, "no implementation for \(action.id)")
         }

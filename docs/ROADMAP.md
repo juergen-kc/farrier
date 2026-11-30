@@ -222,7 +222,8 @@ Done so far: `updates_list` (`farrier updates`) for macOS, Homebrew, the App Sto
 with the agent's device key, compared with local facts.
 The adapter SDK: `ManagementAdapter` / `PrivilegedAdapter`, a registry, the standard comparison, and the contributor
 guide (docs/ADAPTERS.md).
-Next: JumpCloud write-back (`mgmt_report_plan`, T4).
+JumpCloud write-back: `mgmt_report_plan` (`farrier plan report`) records the posture result as custom attributes, after a
+T4 approval.
 
 - `updates_list` and `updates_plan` across macOS, Homebrew, the App Store, and third-party apps
 - JumpCloud adapter: status, compare, and optional write-back of findings
