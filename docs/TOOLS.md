@@ -2,7 +2,7 @@
 
 > Status: design draft. Names and schemas may change before v0.1. **Implemented so far** (`farrier mcp`):
 > `farrier_status`, `facts_collect`, `posture_check`, `posture_explain`, `posture_plan_remediation`, `plan_show`,
-> `apply_plan`, `plan_undo`, `inventory`, `cleanup_scan`, `snapshot_create`, `snapshot_list`, `snapshot_diff`, `log_query`, `power_history`, `crash_reports`, `network_diagnose`, `process_snapshot`, `sysdiagnose_summarize`, `disk_usage`, `cleanup_plan`, `quarantine_list`, `quarantine_restore`, `quarantine_plan_expiry`, `journal_recent`, `exceptions_list`, `posture_plan_exception`, and the `security-checkup`
+> `apply_plan`, `plan_undo`, `inventory`, `cleanup_scan`, `snapshot_create`, `snapshot_list`, `snapshot_diff`, `log_query`, `power_history`, `crash_reports`, `network_diagnose`, `process_snapshot`, `sysdiagnose_summarize`, `updates_list`, `disk_usage`, `cleanup_plan`, `quarantine_list`, `quarantine_restore`, `quarantine_plan_expiry`, `journal_recent`, `exceptions_list`, `posture_plan_exception`, and the `security-checkup`
 > prompt.
 > `farrier_status`, `facts_collect`, `journal_recent`, `cleanup_scan` and the two exception tools are additions to this catalog.
 
@@ -61,7 +61,7 @@ with on-device approval for T3 and T4.
 
 | Tool | Tier | Description |
 |---|---|---|
-| `updates_list` | T0 (network) | List pending macOS, security (Background Security Improvements), Homebrew, App Store, and known third-party app updates. |
+| `updates_list` | T0 (network) | Implemented. Pending updates from `softwareupdate --list` (macOS, security responses and other Apple software, with restart and size), `brew outdated --json=v2` (formulae and casks, pinned flagged; from Homebrew's local index) and `mas outdated` (App Store, when `mas` is installed). `sources` limits them; each source says checked, not installed, or failed. Third-party (Sparkle) apps: planned. |
 | `updates_plan` | T0 | Plan updates. Installing macOS updates on Apple silicon still requires the volume owner. |
 
 ## Debugging
