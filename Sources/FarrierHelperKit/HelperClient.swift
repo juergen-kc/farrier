@@ -199,8 +199,20 @@ public enum HelperClient {
         return manifests
     }
 
-    public static func hello(timeout: TimeInterval? = nil) throws -> HelperInfo {
-        let data = try call(timeout: timeout) { h, r in h.hello(clientVersion: HelperConstants.handshakeVersion, reply: r) }
+    /// How long the handshake waits. `hello` answers at once, so a helper that doesn't is one launchd can't start: most
+    /// often because macOS wants the background item approved again (after an install, or a build signed differently),
+    /// even though SMAppService still reports it as enabled. Without a limit the call would wait forever.
+    public static let helloTimeout: TimeInterval = 15
+
+    public static func hello(timeout: TimeInterval? = helloTimeout) throws -> HelperInfo {
+        let data: Data
+        do {
+            data = try call(timeout: timeout) { h, r in h.hello(clientVersion: HelperConstants.handshakeVersion, reply: r) }
+        } catch HelperUnavailable.connection(let reason) where reason.hasPrefix("no reply within") {
+            throw HelperUnavailable.connection("the helper didn't answer within \(Int(timeout ?? 0)) s. If Farrier was just "
+                + "installed or updated, macOS may need it approved again: turn Farrier off and on in System Settings → "
+                + "General → Login Items (Background App Activity), then run `farrier helper status`")
+        }
         guard let info = HelperWire.decode(HelperInfo.self, data) else { throw HelperUnavailable.connection("bad reply") }
         return info
     }
@@ -208,7 +220,7 @@ public enum HelperClient {
     /// Makes sure the running helper is the installed one before using verbs an older helper may not have.
     /// `hello` exists in every protocol version; a helper of another version answers it, exits, and launchd starts
     /// the installed binary on the next connection.
-    public static func ensureCurrent(timeout: TimeInterval? = nil) throws {
+    public static func ensureCurrent(timeout: TimeInterval? = helloTimeout) throws {
         for attempt in 0..<6 {
             let info = try hello(timeout: timeout)
             if !info.willExit {
@@ -223,7 +235,8 @@ public enum HelperClient {
     }
 
     public static func whoAmI() throws -> SessionDecision {
-        let data = try call { h, r in h.whoAmI(clientVersion: HelperConstants.handshakeVersion, reply: r) }
+        try ensureCurrent()
+        let data = try call(timeout: helloTimeout) { h, r in h.whoAmI(clientVersion: HelperConstants.handshakeVersion, reply: r) }
         guard let d = HelperWire.decode(SessionDecision.self, data) else { throw HelperUnavailable.connection("bad reply") }
         return d
     }
@@ -237,7 +250,7 @@ public enum HelperClient {
     /// Whether Farrier.app has Full Disk Access: true or false, or why the helper couldn't tell.
     /// Restarts an outdated helper first (after an update), so the answer never comes back as "restarting".
     public static func fullDiskAccess(timeout: TimeInterval? = nil) throws -> Result<Bool, FullDiskAccessUnknown> {
-        try ensureCurrent(timeout: timeout)
+        try ensureCurrent(timeout: timeout ?? helloTimeout)
         let reply = try readPrivileged(.fullDiskAccess, timeout: timeout)
         if case .bool(let granted)? = reply.value { return .success(granted) }
         return .failure(FullDiskAccessUnknown(reason: reply.error ?? "no answer"))

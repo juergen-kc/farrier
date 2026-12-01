@@ -3,6 +3,14 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
+## Unreleased
+
+- `farrier setup` and other commands no longer wait forever when macOS hasn't approved the helper yet (for example
+  right after installing or updating Farrier). The handshake with the helper gives up after 15 seconds, and the
+  message says to turn Farrier off and on in System Settings → General → Login Items.
+- Homebrew cask: passes `brew style` again (install steps instead of Ruby `preflight`/`postflight`), and no longer
+  shows a harmless `launchctl` error on a first install.
+
 ## 0.4.0
 
 The first public release. Farrier is a CLI and an MCP server for keeping a Mac sound: posture, hygiene, patching and
