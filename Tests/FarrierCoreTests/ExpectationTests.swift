@@ -112,5 +112,37 @@ struct ExpectationTests {
             #expect(throws: RuleError.self) { _ = try expect(bad) }
         }
     }
-}
 
+    @Test func defaultJudgesAnUnsetKey() throws {
+        let e = try expect("{ path: AutomaticCheckEnabled, equals: true, default: true }")
+        // Set: the default plays no part.
+        #expect(e.evaluate(.object(["AutomaticCheckEnabled": .bool(true)])) == .pass)
+        #expect(e.evaluate(.object(["AutomaticCheckEnabled": .bool(false)])) == .fail("AutomaticCheckEnabled: expected true, got false"))
+        // Unset (or null): judged with the default instead of unknown.
+        #expect(e.evaluate(.object([:])) == .pass)
+        #expect(e.evaluate(.object(["AutomaticCheckEnabled": .null])) == .pass)
+
+        let hints = try expect("{ path: RetriesUntilHint, equals: 0, default: 3 }")
+        #expect(hints.evaluate(.object([:]))
+                == .fail("RetriesUntilHint: not set, so macOS uses its default (3): expected 0, got 3"))
+        #expect(hints.description == "RetriesUntilHint equals 0 (unset means 3)")
+
+        // Without a default, unset stays unknown.
+        if case .unknown = try expect("{ path: X, equals: true }").evaluate(.object([:])) {} else { Issue.record("should be unknown") }
+    }
+
+    @Test func defaultNeedsAPathAndASingleValue() {
+        #expect(throws: RuleError.self) { try expect("{ equals: true, default: true }") }
+        #expect(throws: RuleError.self) { try expect("{ path: X, equals: 1, default: [1, 2] }") }
+        #expect(throws: RuleError.self) { try expect("{ path: X, equals: 1, default: { a: 1 } }") }
+        #expect(throws: RuleError.self) { try expect("{ path: X, equals: 1, default: null }") }
+    }
+
+    @Test func eachNamesUnreadableItemsByFileAndReason() throws {
+        let e = try expect("{ each: { all: [ { path: inspected, equals: true }, { path: script, exists: false } ] } }")
+        let items: FactValue = .array([
+            .object(["plist": .string("/Library/LaunchDaemons/com.example.helper.plist"), "error": .string("cannot read the plist")]),
+        ])
+        #expect(e.evaluate(items) == .unknown("com.example.helper.plist: cannot read the plist"))
+    }
+}

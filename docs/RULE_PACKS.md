@@ -102,7 +102,7 @@ rules:
 | `kind` | yes | `check` |
 | `severity` | yes | `info` \| `low` \| `medium` \| `high` \| `critical` |
 | `collect.fact` | yes | A fact ID from a collector. Only bundled collectors exist, so rules can't run commands. |
-| `expect` | yes | `equals`, `notEquals`, `in`, `matches`, `lt`/`gt`, `exists`, `all`/`any` (nested). `path` selects a key inside a structured fact, and `each` applies a condition to every element of a list. |
+| `expect` | yes | `equals`, `notEquals`, `in`, `matches`, `lt`/`gt`, `exists`, `all`/`any` (nested). `path` selects a key inside a structured fact, and `each` applies a condition to every element of a list. A key that isn't set makes the check **unknown**, unless the clause has `default` (only with `path`): the value macOS uses when the key is unset, e.g. `{ path: AutomaticCheckEnabled, equals: true, default: true }`. Give a default only where it's documented (Apple's [device-management](https://github.com/apple/device-management) schemas list them) and matches what an unconfigured Mac does; a failure then says the default was assumed. |
 | `managedBy` | no | Each entry is one of `payloadType` (configuration profiles), `declarationType` (Declarative Device Management), or `preference` (a managed preference domain, with optional `keys`: any profile can set those, e.g. with Custom Settings, and they override local settings). If one is present, the finding is `managed` (with the profile's name when it's known) and is not fixable locally. If what an entry needs can't be read, the finding is `managementUnknown` and not fixable either. |
 | `remediation.automatic` | yes | `true` requires `remediation.action`, which names an allowlisted helper setting (T4) |
 | `mappings` | no | Benchmark IDs (mSCP, CIS, NIST 800-53) |

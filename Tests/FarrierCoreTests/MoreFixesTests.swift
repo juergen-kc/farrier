@@ -59,11 +59,16 @@ struct MoreFixesTests {
         #expect(gk != nil)
     }
 
-    @Test func keysThatAreNotSetAreUnknownNotFixed() throws {
+    @Test func keysThatAreNotSetTakeAppleDefaultAndAreNotFixed() throws {
+        // CriticalUpdateInstall unset: Apple's default (true) applies, so the check passes and nothing is planned.
         let (p, skipped) = try plan("posture.core.auto-security-updates",
                                     unmanaged.merging(["softwareupdate.prefs": .object(["ConfigDataInstall": .bool(true)])]) { $1 })
         #expect(p == nil)
-        #expect(skipped.first?.reason.hasPrefix("status unknown") == true)
+        #expect(skipped.first?.reason == "already passes")
+        // Explicitly off still fails and is planned.
+        let (off, _) = try plan("posture.core.auto-security-updates",
+                                unmanaged.merging(["softwareupdate.prefs": .object(["CriticalUpdateInstall": .bool(false)])]) { $1 })
+        #expect(off != nil)
     }
 
     @Test func declarationTypesFollowEnrollment() {
