@@ -3,11 +3,14 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
-## Unreleased
+## 0.4.1
+
+Fixes found while installing 0.4.0.
 
 - `farrier setup` and other commands no longer wait forever when macOS hasn't approved the helper yet (for example
   right after installing or updating Farrier). The handshake with the helper gives up after 15 seconds, and the
-  message says to turn Farrier off and on in System Settings → General → Login Items.
+  message says to turn Farrier off and on in System Settings → General → Login Items. Collecting facts stops after
+  that first failed handshake instead of trying again for each fact.
 - The unsigned-launch-items check no longer points to `app_uninstall_plan`, a tool that doesn't exist yet.
 - Homebrew cask: passes `brew style` again (install steps instead of Ruby `preflight`/`postflight`), and no longer
   shows a harmless `launchctl` error on a first install.
