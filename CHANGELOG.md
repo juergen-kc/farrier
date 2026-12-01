@@ -3,13 +3,15 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
-## Unreleased
+## 0.4.3
 
 - Posture: checks of settings macOS leaves unset by default now use Apple's documented default instead of reporting
   "status unknown": checking for, downloading and installing security updates (default on), and password hints
   (default off). A failure says when the default was assumed. Rules declare this with `default:` in `expect`
   (docs/RULE_PACKS.md). Automatic installation of macOS and App Store updates stays unknown when unset: Setup
   Assistant asks about it, so its documented default isn't a safe guess.
+  If the local update settings can't be read and a profile sets only some of them, the check is unknown rather than
+  assuming defaults for the rest.
 - Posture: a launch item that couldn't be inspected is named by its file and says why (for example "cannot read the
   plist"), instead of "item 0: inspected: value is not set".
 
