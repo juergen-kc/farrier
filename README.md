@@ -64,9 +64,22 @@ blast radius. Every change is:
 brew install --cask juergen-kc/farrier/farrier
 ```
 
-Or download `Farrier-0.4.0.zip` from [GitHub Releases](https://github.com/juergen-kc/farrier/releases), check it
-against `SHA256SUMS`, and move `Farrier.app` to /Applications. The app is signed with Developer ID and notarized. It
-has no window: it holds the `farrier` command and the privileged helper.
+The app is signed with Developer ID and notarized. It has no window: it holds the `farrier` command and the
+privileged helper. Homebrew also puts `farrier` on your PATH.
+
+Or download `Farrier-0.4.0.zip` from [GitHub Releases](https://github.com/juergen-kc/farrier/releases) and check it
+against `SHA256SUMS`. Install it owned by root, so nothing running as you can change the app or its helper:
+
+```bash
+cd ~/Downloads && ditto -x -k Farrier-0.4.0.zip . && sudo ditto Farrier.app /Applications/Farrier.app && sudo chown -R root:wheel /Applications/Farrier.app
+```
+
+Then add the `farrier` command. It must be a small wrapper script, not a symlink, because through a symlink the
+binary can't find its bundle:
+
+```bash
+sudo mkdir -p /usr/local/bin && printf '#!/bin/sh\nexec /Applications/Farrier.app/Contents/MacOS/farrier "$@"\n' | sudo tee /usr/local/bin/farrier >/dev/null && sudo chmod 755 /usr/local/bin/farrier
+```
 
 Then set it up once:
 
@@ -120,19 +133,22 @@ farrier updates                       # macOS, Homebrew, App Store and Sparkle a
 farrier debug power                   # sleep and wake history: why did it wake up?
 farrier debug processes               # what's using CPU, memory and energy now
 farrier debug crashes                 # crash, hang and panic reports
-farrier debug logs --minutes 30       # the unified log, with filters
+farrier debug logs --process kernel   # the unified log, filtered (unfiltered: the last 10 minutes at most)
 farrier debug network                 # route, DNS, proxies, timed checks
 farrier adapter compare               # this Mac against its JumpCloud record
 ```
 
-Every change is **plan → approve → apply**. A plan lists each item and why, and nothing changes until you apply it:
+Every change is **plan → apply**. A plan lists each item and why, and nothing changes until you apply it. Changes
+to the system (settings, root-owned files, the management plane, deleting for good) also need your approval on the
+Mac, with Touch ID or your password. Moving your own files into the quarantine, and Homebrew and App Store updates,
+ask for a plain confirmation in the terminal instead:
 
 ```bash
 farrier plan cleanup                  # move cleanup candidates to the quarantine (restorable for 7 days)
 farrier plan posture                  # fix failing checks: firewall, stealth mode, Gatekeeper, security updates
 farrier plan updates                  # Homebrew and App Store updates
 farrier plan report                   # write the posture result to JumpCloud
-farrier apply <plan-id>               # system changes ask for Touch ID or your password
+farrier apply <plan-id>               # T3/T4 and system plans ask for Touch ID or your password
 ```
 
 `farrier restore <plan-id>` puts a cleanup back from the quarantine. `farrier undo <plan-id>` plans reversing a
@@ -152,8 +168,10 @@ claude mcp add --scope user farrier -- /Applications/Farrier.app/Contents/MacOS/
 ```
 
 Then ask, for example, "check my Mac's security posture" or "why did my Mac wake up at 3am?". You can also use the
-built-in prompts, such as `/mcp__farrier__security-checkup`. The agent can make plans and start applying them, but a
-change to your Mac only happens after you approve it on the Mac. The tools are listed in
+built-in prompts, such as `/mcp__farrier__security-checkup`. The agent can make plans and apply them. Changes to the
+system need your approval on the Mac (Touch ID or your password), which an agent can't give. Plans that only move
+your own files into the quarantine (restorable for 7 days), or that install Homebrew and App Store updates, can be
+applied by the agent without that approval. The tools are listed in
 [docs/TOOLS.md](docs/TOOLS.md).
 
 ## Documentation
