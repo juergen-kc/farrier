@@ -1,6 +1,6 @@
 # MCP tool catalog
 
-> Status: 0.4.0. Tools not marked implemented below are still design. **Implemented** (`farrier mcp`):
+> Status: 0.4.1. Tools not marked implemented below are still design. **Implemented** (`farrier mcp`):
 > `farrier_status`, `facts_collect`, `posture_check`, `posture_explain`, `posture_plan_remediation`, `plan_show`,
 > `apply_plan`, `plan_undo`, `inventory`, `cleanup_scan`, `snapshot_create`, `snapshot_list`, `snapshot_diff`, `log_query`, `power_history`, `crash_reports`, `network_diagnose`, `process_snapshot`, `sysdiagnose_summarize`, `updates_list`, `updates_plan`, `mgmt_status`, `mgmt_compare`, `mgmt_report_plan`, `disk_usage`, `cleanup_plan`, `quarantine_list`, `quarantine_restore`, `quarantine_plan_expiry`, `journal_recent`, `exceptions_list`, `posture_plan_exception`, and the `security-checkup`
 > prompt.
