@@ -214,7 +214,7 @@ Done so far: snapshots and diffs (`farrier snapshot create|list|diff|delete`, MC
   `process_snapshot`, `sysdiagnose_summarize` (Tasks)
 - MCP prompts and runbooks
 
-## v0.4: Patching and adapters
+## v0.4: Patching and adapters (released as 0.4.0)
 
 Done so far: `updates_list` (`farrier updates`) for macOS, Homebrew, the App Store and apps that update with Sparkle.
 `updates_plan` (`farrier plan updates`): Homebrew and App Store updates applied; macOS and Sparkle apps explained.

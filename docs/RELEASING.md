@@ -30,8 +30,9 @@ You need a paid Apple Developer Program membership; the **Account Holder** creat
 
 ## Making a release
 
-1. Set `FarrierVersion.string` in `Sources/FarrierCore/Version.swift` to `X.Y.Z` (no `-dev`) and merge it. The
-   helper's version handshake uses this string, so the tag must match it; the workflow checks.
+1. Set `FarrierVersion.string` in `Sources/FarrierCore/Version.swift` to `X.Y.Z` (no `-dev`), add a `## X.Y.Z`
+   section to `CHANGELOG.md`, and merge both. The helper's version handshake uses the version string, so the tag must
+   match it. The changelog section becomes the GitHub release's text. The workflow checks both.
 2. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. Approve the `release` environment when GitHub asks. The workflow then:
    - runs the tests,
@@ -39,7 +40,7 @@ You need a paid Apple Developer Program membership; the **Account Holder** creat
    - builds `Farrier.app` with `scripts/build-app.sh` (hardened runtime, secure timestamp),
    - notarizes it with `notarytool` (waits up to 30 minutes) and staples the ticket,
    - checks that Gatekeeper says `source=Notarized Developer ID`,
-   - publishes the GitHub release with `Farrier-X.Y.Z.zip`, `SHA256SUMS` and `farrier.rb` (the Homebrew cask,
+   - publishes the GitHub release, with the changelog section as its text and `Farrier-X.Y.Z.zip`, `SHA256SUMS` and `farrier.rb` (the Homebrew cask,
      rendered by `scripts/render-cask.sh` with the version and the zip's SHA-256),
    - then, in a separate job, commits the release's `farrier.rb` to the Homebrew tap (if `HOMEBREW_TAP_TOKEN` is set).
      Tap updates run one at a time and never replace a newer cask with an older one; if that job fails, "Re-run

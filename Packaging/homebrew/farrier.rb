@@ -1,8 +1,7 @@
-# Homebrew cask for Farrier. TEMPLATE: it needs a notarized release (Developer ID) to download, which the release
-# pipeline (docs/ROADMAP.md) doesn't produce yet, so this hasn't been tested. `version` and `sha256` are filled in by
+# Homebrew cask for Farrier. TEMPLATE: `version` and `sha256` are filled in by
 # the release workflow.
 cask "farrier" do
-  version "0.1.0"
+  version "0.4.0"
   sha256 :no_check
 
   url "https://github.com/juergen-kc/farrier/releases/download/v#{version}/Farrier-#{version}.zip"

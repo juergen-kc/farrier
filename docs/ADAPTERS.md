@@ -212,7 +212,7 @@ swift build && swift test
 
 The helper half builds only on macOS. To try the whole path, build and install Farrier.app as described in
 README.md, then run `farrier helper register` and `farrier adapter status`. The helper's own output (`helperLog`)
-goes to standard error, not to the macOS log.
+goes to `/Library/Logs/farrier-helper.log`, not to the macOS log.
 
 ## Write-back
 
