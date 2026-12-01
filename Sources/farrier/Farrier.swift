@@ -754,7 +754,7 @@ struct Helper: ParsableCommand {
     }
 
     struct Status: ParsableCommand {
-        static let configuration = CommandConfiguration(abstract: "Show the helper's registration status, and whether it has Full Disk Access.")
+        static let configuration = CommandConfiguration(abstract: "Show the helper's registration, the approval key, and whether Farrier has Full Disk Access.")
 
         @Flag(help: "Output JSON: the same as the MCP tool farrier_status (helper, approval key and its age, Full Disk Access, problems).")
         var json = false
@@ -769,6 +769,7 @@ struct Helper: ParsableCommand {
             print("helper: \(HelperClient.status)")
             guard HelperClient.status == "enabled" else { return }
             print("full disk access: \(FullDiskAccessCommand.describe())")
+            print("approval key: \(Self.approvalKey(FarrierMCP.Status.current()))")
             #endif
         }
     }
@@ -1037,5 +1038,18 @@ struct AdapterCommand: ParsableCommand {
             }
             for n in c.notes { print("note: \(n)") }
         }
+    }
+}
+
+extension Helper.Status {
+    /// The approval key in one line, from the same status `--json` and the MCP tool farrier_status report.
+    static func approvalKey(_ s: StatusOutput) -> String {
+        if s.approvalKeyOnThisAccount == false || s.approvalKeyEnrolled == false {
+            return "not set up (run `farrier setup`)"
+        }
+        if s.approvalKeyMatches == false { return "doesn't match the helper's (run `farrier setup`)" }
+        guard s.approvalKeyEnrolled == true else { return "unknown (the helper didn't say)" }
+        let age = s.approvalKeyAgeDays.map { $0 == 0 ? ", enrolled today" : ", enrolled \($0) day(s) ago" } ?? ""
+        return "ready" + age
     }
 }

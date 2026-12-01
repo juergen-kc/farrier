@@ -7,6 +7,7 @@ schemas and file formats. Each section below is the text of its GitHub release.
 
 - Homebrew cask: the note shown after installing says `farrier helper register` and `farrier setup` are for the first
   install only. Homebrew shows it after every upgrade too, and upgrades keep both.
+- `farrier helper status` also shows the approval key (ready and how old, or what to do), not only with `--json`.
 
 ## 0.4.3
 
