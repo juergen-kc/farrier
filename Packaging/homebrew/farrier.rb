@@ -6,30 +6,25 @@ cask "farrier" do
 
   url "https://github.com/juergen-kc/farrier/releases/download/v#{version}/Farrier-#{version}.zip"
   name "Farrier"
-  desc "Keep your Mac sound from the command line and from AI agents (MCP)"
+  desc "Keep your computer sound from the command-line and from AI agents (MCP)"
   homepage "https://github.com/juergen-kc/farrier"
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "Farrier.app"
+  binary "#{staged_path}/farrier.wrapper.sh", target: "farrier"
 
   # `farrier` must be a wrapper, not a symlink into the bundle: through a symlink the binary can't find its bundle.
-  wrapper = "#{staged_path}/farrier.wrapper.sh"
-  binary wrapper, target: "farrier"
-
-  preflight do
-    File.write wrapper, <<~SH
-      #!/bin/sh
-      exec '#{appdir}/Farrier.app/Contents/MacOS/farrier' "$@"
-    SH
-    FileUtils.chmod 0755, wrapper
+  preflight_steps do
+    write_file "farrier.wrapper.sh", "#!/bin/sh\nexec '{{appdir}}/Farrier.app/Contents/MacOS/farrier' \"$@\"\n",
+               base: :staged_path
+    set_permissions "farrier.wrapper.sh", "0755", base: :staged_path, recursive: false
   end
 
   # Root-owned, so nothing running as the user can modify the app or the helper inside it.
-  postflight do
-    system_command "/usr/sbin/chown", args: ["-R", "root:wheel", "#{appdir}/Farrier.app"], sudo: true
-    system_command "/bin/launchctl", args: ["kickstart", "-k", "system/dev.farrier.helper"], sudo: true,
-                                     must_succeed: false
+  postflight_steps do
+    set_ownership "Farrier.app", user: "root", group: "wheel", base: :appdir
+    run "/bin/launchctl", args: ["kickstart", "-k", "system/dev.farrier.helper"], sudo: true, must_succeed: false
   end
 
   uninstall script: {
@@ -38,14 +33,14 @@ cask "farrier" do
   }
 
   # Homebrew runs `uninstall` (which removes the app) before `zap`, so zap names the remaining data directly.
-  zap trash:  [
+  zap delete: [
+        "/Library/Application Support/Farrier",
+        "/Library/Logs/farrier-helper.log",
+      ],
+      trash:  [
         "~/.farrier",
         "~/Library/Application Support/Farrier",
         "~/Library/Logs/Farrier",
-      ],
-      delete: [
-        "/Library/Application Support/Farrier",
-        "/Library/Logs/farrier-helper.log",
       ]
 
   caveats <<~EOS
