@@ -261,9 +261,17 @@ public enum HelperClient {
     public static func collectPrivilegedFacts() -> CollectionResult {
         var facts: [String: FactValue] = [:]
         var notes: [CollectionNote] = []
-        // An outdated helper (right after an update) would refuse every read while it restarts. If this fails, the
-        // reads below fail too, each with the reason.
-        try? ensureCurrent()
+        // An outdated helper (right after an update) would refuse every read while it restarts. If the handshake
+        // fails (no helper, or one launchd can't start and that timed out), every T1 fact is unavailable for that
+        // reason: no further calls, so a stuck helper costs one timeout, not one per fact.
+        do {
+            try ensureCurrent()
+        } catch {
+            for fact in PrivilegedFact.allCases {
+                notes.append(CollectionNote(fact: fact.rawValue, status: .unavailable, source: "helper", detail: "\(error)"))
+            }
+            return CollectionResult(facts: facts, notes: notes)
+        }
         for fact in PrivilegedFact.allCases {
             do {
                 let reply = try readPrivileged(fact)
