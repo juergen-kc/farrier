@@ -24,7 +24,9 @@ cask "farrier" do
   # Root-owned, so nothing running as the user can modify the app or the helper inside it.
   postflight_steps do
     set_ownership "Farrier.app", user: "root", group: "wheel", base: :appdir
-    run "/bin/launchctl", args: ["kickstart", "-k", "system/dev.farrier.helper"], sudo: true, must_succeed: false
+    # Restarts a running helper after an upgrade; on a first install there is none yet, so failure is expected.
+    run "/bin/launchctl", args: ["kickstart", "-k", "system/dev.farrier.helper"], sudo: true, must_succeed: false,
+                          print_stderr: false
   end
 
   uninstall script: {
