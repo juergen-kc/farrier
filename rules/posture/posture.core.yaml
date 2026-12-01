@@ -94,8 +94,10 @@ rules:
     remediation:
       automatic: false
       guidance: >
-        Review each flagged item. Identify the owning app, and remove the item with
-        `app_uninstall_plan` if the app is no longer wanted.
+        Review each flagged item (`farrier inventory` shows its path, program and signature). Identify the
+        owning app. If the app is no longer wanted, uninstall it, and remove a leftover launch item's plist from
+        ~/Library/LaunchAgents, /Library/LaunchAgents or /Library/LaunchDaemons. If the vendor is known and
+        trusted, accept its items with `farrier exceptions add`.
 
   - id: posture.core.firewall-stealth
     title: Firewall stealth mode is on

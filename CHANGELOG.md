@@ -8,6 +8,7 @@ schemas and file formats. Each section below is the text of its GitHub release.
 - `farrier setup` and other commands no longer wait forever when macOS hasn't approved the helper yet (for example
   right after installing or updating Farrier). The handshake with the helper gives up after 15 seconds, and the
   message says to turn Farrier off and on in System Settings → General → Login Items.
+- The unsigned-launch-items check no longer points to `app_uninstall_plan`, a tool that doesn't exist yet.
 - Homebrew cask: passes `brew style` again (install steps instead of Ruby `preflight`/`postflight`), and no longer
   shows a harmless `launchctl` error on a first install.
 
