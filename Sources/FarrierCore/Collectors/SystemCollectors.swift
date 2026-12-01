@@ -298,7 +298,8 @@ public struct SystemCollectors: Sendable {
             } else if let v = local?[key] {
                 merged[key] = v
             }
-            // Absent keys stay absent: the posture engine reports them as unknown rather than guessing Apple's default.
+            // Absent keys stay absent: a rule either judges them by Apple's documented default (`default:`) or
+            // reports them as unknown.
         }
         // App Store updates can also be set as com.apple.commerce's AutoUpdate (managed or local). A managed SoftwareUpdate
         // key wins, then a managed commerce value, then the local SoftwareUpdate key, then the local commerce value.
@@ -312,6 +313,14 @@ public struct SystemCollectors: Sendable {
             } else if merged[appKey] == nil, let v = commerceLocal?["AutoUpdate"], v.isBool {
                 merged[appKey] = v
             }
+        }
+        // The local settings couldn't be read, but a profile exists: a key the profile doesn't set is unknown, not unset.
+        // Rules judge an unset key by Apple's default, so report the whole fact as unreadable rather than let a
+        // possibly disabled local setting pass as that default.
+        if let localProblem, merged.count < Self.softwareUpdateKeys.count {
+            notes.append(CollectionNote(fact: fact, status: .failed, source: Self.softwareUpdatePlist,
+                                        detail: "\(localProblem); the profile sets only \(merged.count) of \(Self.softwareUpdateKeys.count) key(s)"))
+            return
         }
         facts[fact] = .object(merged)
         facts["softwareupdate.managedKeys"] = .array(managedKeys)
