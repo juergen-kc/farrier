@@ -13,6 +13,9 @@ public indirect enum Expectation: Sendable, Hashable {
     case any([Expectation])
     case each(Expectation)           // every element of an array
     case at(path: String, Expectation) // `path` + one operator: applies to a key inside an object
+    /// `default`, only with `path`: the value the OS uses when the key isn't set (Apple's documented default), so an
+    /// unset key is judged instead of being unknown. The reason says the default was assumed.
+    case defaulted(FactValue, Expectation)
 
     public static let operators: Set<String> = [
         "equals", "notEquals", "in", "matches", "lt", "gt", "exists", "all", "any", "each",
@@ -25,8 +28,15 @@ public indirect enum Expectation: Sendable, Hashable {
         }
         if let path = object.removeValue(forKey: "path") {
             guard let p = path.string, !p.isEmpty else { throw RuleError("expect.path must be a non-empty string") }
+            if let fallback = object.removeValue(forKey: "default") {
+                guard !fallback.isNull, fallback.array == nil, fallback.object == nil else {
+                    throw RuleError("expect.default must be a single value (a string, number or boolean)")
+                }
+                return .at(path: p, .defaulted(fallback, try parse(.object(object))))
+            }
             return .at(path: p, try parse(.object(object)))
         }
+        if object["default"] != nil { throw RuleError("expect.default needs a path: it's the value of an unset key") }
         let keys = Set(object.keys)
         let unknown = keys.subtracting(operators)
         guard unknown.isEmpty else {
@@ -81,6 +91,13 @@ public indirect enum Expectation: Sendable, Hashable {
             return Outcome.combineAll(parts.map { $0.evaluate(value) })
         case .any(let parts):
             return Outcome.combineAny(parts.map { $0.evaluate(value) })
+        case .defaulted(let fallback, let inner):
+            guard value == nil || value?.isNull == true else { return inner.evaluate(value) }
+            switch inner.evaluate(fallback) {
+            case .pass: return .pass
+            case .fail(let r): return .fail("not set, so macOS uses its default (\(fallback)): \(r)")
+            case .unknown(let r): return .unknown("not set; with the default (\(fallback)): \(r)")
+            }
         case .at(let path, let inner):
             switch inner.evaluate(value?.value(at: path)) {
             case .pass: return .pass
@@ -119,16 +136,20 @@ public indirect enum Expectation: Sendable, Hashable {
                 return items.contains(where: { $0.matches(unwanted) }) ? .fail("contains \(unwanted)") : .pass
             }
             let outcomes = items.enumerated().map { index, item -> Outcome in
-                // Name an item by its label or id when it has one, so a failure says which item.
-                let name = (item.object?["label"] ?? item.object?["id"])?.string.map { "\"\($0)\"" } ?? "item \(index)"
+                // Name an item by its label or id, or else its file, so a failure says which item.
+                let file = item.object?["plist"]?.string.map { ($0 as NSString).lastPathComponent }
+                let name = (item.object?["label"] ?? item.object?["id"])?.string.map { "\"\($0)\"" } ?? file ?? "item \(index)"
                 switch inner.evaluate(item) {
                 case .pass: return .pass
                 case .fail(let r): return .fail("\(name): \(r)")
-                case .unknown(let r): return .unknown("\(name): \(r)")
+                case .unknown(let r):
+                    // An item the collector couldn't read says why, rather than which key is missing as a result.
+                    if let error = item.object?["error"]?.string { return .unknown("\(name): \(error)") }
+                    return .unknown("\(name): \(r)")
                 }
             }
             return Outcome.combineAll(outcomes)
-        case .exists, .all, .any, .at:
+        case .exists, .all, .any, .at, .defaulted:
             return .pass  // handled above
         }
     }
@@ -186,6 +207,7 @@ extension Expectation: CustomStringConvertible {
         case .any(let es): return "any of (\(es.map(\.description).joined(separator: "; ")))"
         case .each(let e): return "every element \(e)"
         case .at(let path, let e): return "\(path) \(e)"
+        case .defaulted(let v, let e): return "\(e) (unset means \(v))"
         }
     }
 }

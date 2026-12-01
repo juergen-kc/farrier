@@ -93,7 +93,10 @@ struct PostureCoreTests {
         let login: FactValue = .object(["autoLogin": .bool(false), "GuestEnabled": .bool(false)])
         #expect(try status("posture.core.guest-account-off", ["loginwindow.prefs": login]) == .pass)
         #expect(try status("posture.core.automatic-login-off", ["loginwindow.prefs": login]) == .pass)
-        #expect(try status("posture.core.password-hints-off", ["loginwindow.prefs": login]) == .unknown)   // not set: Apple's default
+        #expect(try status("posture.core.password-hints-off", ["loginwindow.prefs": login]) == .pass)   // not set: Apple's default, 0
+        #expect(try status("posture.core.password-hints-off", ["loginwindow.prefs": .object(["RetriesUntilHint": .int(3)])]) == .fail)
+        #expect(try status("posture.core.update-check", ["softwareupdate.prefs": .object([:])]) == .pass)      // default true
+        #expect(try status("posture.core.install-macos-updates", ["softwareupdate.prefs": .object([:])]) == .unknown)  // no default
         #expect(try status("posture.core.screen-lock", ["screenlock": .object(["enabled": .bool(true), "delaySeconds": .int(5)])]) == .pass)
         #expect(try status("posture.core.screen-lock", ["screenlock": .object(["enabled": .bool(true), "delaySeconds": .int(300)])]) == .fail)
         #expect(try status("posture.core.screen-lock", ["screenlock": .object(["enabled": .bool(false)])]) == .fail)

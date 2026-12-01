@@ -72,8 +72,8 @@ rules:
     collect: { fact: softwareupdate.prefs }
     expect:
       all:
-        - { path: CriticalUpdateInstall, equals: true }
-        - { path: ConfigDataInstall, equals: true }
+        - { path: CriticalUpdateInstall, equals: true, default: true }
+        - { path: ConfigDataInstall, equals: true, default: true }
     managedBy:
       - payloadType: com.apple.SoftwareUpdate
       - declarationType: com.apple.configuration.softwareupdate.settings
@@ -175,13 +175,15 @@ rules:
         code signing: whoever can change the script changes what runs. Check what each flagged script does and
         who can write it; remove the job if its app is gone.
 
-  # Software update: absent keys are unknown (Apple's default applies), never assumed.
+  # Software update: an unset key takes Apple's documented default (`default:`, from the com.apple.SoftwareUpdate
+  # payload in apple/device-management), only where that default matches what an unconfigured Mac does. The
+  # automatic-install keys stay unknown when unset: their documented default is true, but Setup Assistant asks.
   - id: posture.core.update-check
     title: macOS checks for updates automatically
     kind: check
     severity: medium
     collect: { fact: softwareupdate.prefs }
-    expect: { path: AutomaticCheckEnabled, equals: true }
+    expect: { path: AutomaticCheckEnabled, equals: true, default: true }
     managedBy:
       - payloadType: com.apple.SoftwareUpdate
       - declarationType: com.apple.configuration.softwareupdate.settings
@@ -198,7 +200,7 @@ rules:
     kind: check
     severity: low
     collect: { fact: softwareupdate.prefs }
-    expect: { path: AutomaticDownload, equals: true }
+    expect: { path: AutomaticDownload, equals: true, default: true }
     managedBy:
       - payloadType: com.apple.SoftwareUpdate
       - declarationType: com.apple.configuration.softwareupdate.settings
@@ -313,7 +315,7 @@ rules:
     kind: check
     severity: low
     collect: { fact: loginwindow.prefs }
-    expect: { path: RetriesUntilHint, equals: 0 }
+    expect: { path: RetriesUntilHint, equals: 0, default: 0 }   # unset: no hints (com.apple.loginwindow default)
     managedBy:
       - { preference: com.apple.loginwindow, keys: [RetriesUntilHint] }
     remediation:

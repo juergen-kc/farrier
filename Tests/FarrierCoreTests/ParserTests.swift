@@ -225,6 +225,29 @@ struct SystemCollectorTests {
         }
     }
 
+    @Test func unreadableLocalPreferencesWithAPartialProfileAreUnknown() {
+        // PR #45 review: rules now judge an unset key by Apple's default. A key the profile doesn't set, whose local
+        // value can't be read, must not look unset: the whole fact is unknown.
+        let managed = managedPlist   // only ConfigDataInstall
+        let result = SystemCollectors(runner: recorded, readFile: { path in
+            path == SystemCollectors.softwareUpdateManagedPlist ? managed : nil   // the local plist exists but can't be read
+        }, fileExists: { _ in true }).collect()
+        #expect(result.facts["softwareupdate.prefs"] == nil)
+        let note = result.notes.first { $0.fact == "softwareupdate.prefs" }
+        #expect(note?.status == .failed)
+        #expect(note?.detail?.contains("the profile sets only 1 of") == true)
+    }
+
+    @Test func unreadableLocalPreferencesAreFineWhenTheProfileSetsEverything() {
+        var dict = ""
+        for key in SystemCollectors.softwareUpdateKeys { dict += "<key>\(key)</key><true/>" }
+        let full = Data("<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict>\(dict)</dict></plist>".utf8)
+        let result = SystemCollectors(runner: recorded, readFile: { path in
+            path == SystemCollectors.softwareUpdateManagedPlist ? full : nil
+        }, fileExists: { _ in true }).collect()
+        #expect(result.facts["softwareupdate.prefs"]?.object?.count == SystemCollectors.softwareUpdateKeys.count)
+    }
+
     @Test func missingToolsAreUnavailable() {
         let result = SystemCollectors(runner: RecordedRunner([:]), readFile: { _ in nil }, fileExists: { _ in false }).collect()
         // No /Library/Managed Preferences means no managed preferences: the one fact that's known without tools.
