@@ -3,6 +3,16 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
+## Unreleased
+
+- `brew upgrade` works: the cask's uninstall step ran Farrier's full uninstall script, which deleted the app before
+  Homebrew could move it ("It seems the App source … is not there") and also removed the helper's registration and
+  the approval key. Under Homebrew the script now does nothing on an upgrade or reinstall, and on `brew uninstall`
+  removes only the helper registration and the approval key, leaving the app to Homebrew.
+  **Upgrading from 0.4.0 or 0.4.1** still runs the old uninstall step once, so do it this way:
+  `brew uninstall --cask --force juergen-kc/farrier/farrier && brew install --cask juergen-kc/farrier/farrier`,
+  then `farrier helper register` and `farrier setup`.
+
 ## 0.4.1
 
 Fixes found while installing 0.4.0.
