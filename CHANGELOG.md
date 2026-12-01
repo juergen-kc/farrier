@@ -3,7 +3,7 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
-## Unreleased
+## 0.4.2
 
 - `brew upgrade` works: the cask's uninstall step ran Farrier's full uninstall script, which deleted the app before
   Homebrew could move it ("It seems the App source … is not there") and also removed the helper's registration and
