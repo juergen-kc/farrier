@@ -179,11 +179,23 @@ public struct LaunchItemsCollector: Sendable {
         guard var first = plist["Program"]?.string ?? arguments.first, !first.isEmpty else {
             return (nil, arguments, "no Program or ProgramArguments")
         }
+        // launchd changes to WorkingDirectory before it starts the job, so a relative path with a `/` in it
+        // (`bin/agent`) is relative to that directory; a bare name is looked up in the usual binary folders.
+        let workingDirectory = plist["WorkingDirectory"]?.string.flatMap { $0.hasPrefix("/") ? $0 : nil }
         func resolve(_ name: String) -> String? {
-            name.hasPrefix("/") ? name : searchPath.map({ $0 + "/" + name }).first(where: fileExists)
+            if name.hasPrefix("/") { return name }
+            if name.contains("/") {
+                guard let wd = workingDirectory else { return nil }
+                let joined = (wd as NSString).appendingPathComponent(name)
+                return fileExists(joined) ? joined : nil
+            }
+            return searchPath.map({ $0 + "/" + name }).first(where: fileExists)
         }
         guard var path = resolve(first) else {
-            return (nil, arguments, "program `\(first)` is not an absolute path and wasn't found")
+            let where_ = first.contains("/") && !first.hasPrefix("/")
+                ? (workingDirectory.map { " in WorkingDirectory \($0)" } ?? " and the job has no WorkingDirectory")
+                : ""
+            return (nil, arguments, "program `\(first)` is not an absolute path and wasn't found\(where_)")
         }
         // `env [VAR=value…] command …`: the command is what runs.
         if (path as NSString).lastPathComponent == "env" {

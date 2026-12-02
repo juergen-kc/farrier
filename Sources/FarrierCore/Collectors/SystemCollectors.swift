@@ -47,9 +47,16 @@ public struct CollectionResult: Sendable {
             f[LaunchItemsCollector.fact] = merged
             if filled + dropped > 0, let i = n.firstIndex(where: { $0.fact == LaunchItemsCollector.fact }) {
                 let old = n[i]
+                // The CLI counted its unchecked items before the merge: count them again.
+                let unchecked = (merged.array ?? []).filter { $0.object?["signature"]?.object?["notarized"] == nil }.count
+                var detail = old.detail ?? ""
+                if let re = try? NSRegularExpression(pattern: #", \d+ not fully checked"#) {
+                    detail = re.stringByReplacingMatches(in: detail, range: NSRange(detail.startIndex..., in: detail),
+                                                         withTemplate: unchecked > 0 ? ", \(unchecked) not fully checked" : "")
+                }
                 let extra = "\(filled) read through the helper" + (dropped > 0 ? ", \(dropped) without a program dropped" : "")
                 n[i] = CollectionNote(fact: old.fact, status: old.status, source: old.source + " + helper",
-                                      detail: [old.detail, extra].compactMap { $0 }.joined(separator: "; "))
+                                      detail: [detail.isEmpty ? nil : detail, extra].compactMap { $0 }.joined(separator: "; "))
             }
         }
         return CollectionResult(facts: f, notes: n)

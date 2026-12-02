@@ -1,4 +1,4 @@
-import FarrierCore
+@testable import FarrierCore
 import Foundation
 import Testing
 
@@ -36,7 +36,7 @@ import Testing
         let base = CollectionResult(
             facts: [LaunchItemsCollector.fact: .array([Self.item(d + "a.plist", "system-daemon", Self.unreadable)]),
                     "launchd.systemItems": .array([Self.item(d + "a.plist", "system-daemon", Self.signed)])],
-            notes: [CollectionNote(fact: LaunchItemsCollector.fact, status: .collected, source: "/Library/LaunchDaemons", detail: "1 item(s)"),
+            notes: [CollectionNote(fact: LaunchItemsCollector.fact, status: .collected, source: "/Library/LaunchDaemons", detail: "1 item(s), 1 not fully checked"),
                     CollectionNote(fact: "launchd.systemItems", status: .collected, source: "helper", detail: nil)])
         let r = base.withPrivilegedLaunchItems()
         #expect(r.facts["launchd.systemItems"] == nil)
@@ -60,5 +60,32 @@ import Testing
             notes: []).withPrivilegedLaunchItems()
         let item = try #require(collected.facts[LaunchItemsCollector.fact]?.array?.first?.object)
         #expect(item["signature"]?.object?["notarized"] == .bool(true) && item["inspected"] == .bool(true))
+    }
+}
+
+@Suite struct LaunchItemsWorkingDirectoryTests {
+    // The VM's com.jumpcloud.agent-updater: `bin/jumpcloud-agent-updater`, which launchd runs from WorkingDirectory.
+    let exists: (String) -> Bool = { ["/opt/jc/bin/jumpcloud-agent-updater", "/usr/bin/true"].contains($0) }
+
+    @Test func relativeProgramIsResolvedInWorkingDirectory() {
+        let plist: [String: FactValue] = ["Program": .string("bin/jumpcloud-agent-updater"), "WorkingDirectory": .string("/opt/jc")]
+        let r = LaunchItemsCollector.program(from: plist, fileExists: exists)
+        #expect(r.program == "/opt/jc/bin/jumpcloud-agent-updater" && r.problem == nil)
+        // The same through ProgramArguments.
+        let args: [String: FactValue] = ["ProgramArguments": .array([.string("bin/jumpcloud-agent-updater"), .string("-x")]),
+                                         "WorkingDirectory": .string("/opt/jc")]
+        #expect(LaunchItemsCollector.program(from: args, fileExists: exists).program == "/opt/jc/bin/jumpcloud-agent-updater")
+    }
+
+    @Test func relativeProgramWithoutAUsableWorkingDirectoryStaysUnresolved() {
+        let none = LaunchItemsCollector.program(from: ["Program": .string("bin/x")], fileExists: exists)
+        #expect(none.program == nil && none.problem?.contains("has no WorkingDirectory") == true)
+        let missing = LaunchItemsCollector.program(from: ["Program": .string("bin/x"), "WorkingDirectory": .string("/opt/jc")], fileExists: exists)
+        #expect(missing.program == nil && missing.problem?.contains("in WorkingDirectory /opt/jc") == true)
+        // A relative WorkingDirectory isn't trusted.
+        let rel = LaunchItemsCollector.program(from: ["Program": .string("bin/jumpcloud-agent-updater"), "WorkingDirectory": .string("opt/jc")], fileExists: exists)
+        #expect(rel.program == nil)
+        // A bare name still searches the binary folders, whatever the WorkingDirectory.
+        #expect(LaunchItemsCollector.program(from: ["Program": .string("true"), "WorkingDirectory": .string("/opt/jc")], fileExists: exists).program == "/usr/bin/true")
     }
 }
