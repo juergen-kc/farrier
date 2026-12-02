@@ -3,13 +3,14 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
-## Unreleased
+## 0.4.5
 
 - Posture and inventory: launch daemons and agents whose plist only root can read (the JumpCloud agent installs six)
   are now read by the privileged helper, so they're checked instead of keeping both launch-item checks at "unknown".
   The helper returns the same parsed fields as before, never the plist itself.
 - Launch items whose program is a relative path (`bin/agent`) are resolved in the job's `WorkingDirectory`, as launchd
-  does, instead of being reported as not found.
+  does, instead of being reported as not found. A `WorkingDirectory` in a privacy-protected folder is never looked
+  into.
 
 ## 0.4.4
 
