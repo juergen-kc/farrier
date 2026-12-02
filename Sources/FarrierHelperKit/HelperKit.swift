@@ -8,7 +8,7 @@ public enum HelperConstants {
     public static let machService = "dev.farrier.helper"       // launchd label and Mach service
     public static let daemonPlist = "dev.farrier.helper.plist" // Farrier.app/Contents/Library/LaunchDaemons/
     /// Bumped when the XPC protocol changes incompatibly.
-    public static let protocolVersion = 10
+    public static let protocolVersion = 11
     /// What the version handshake compares: the build version AND the protocol, so a protocol change restarts a
     /// running helper even when the version string stays the same (as it does between development builds).
     public static var handshakeVersion: String { "\(FarrierVersion.string)+p\(protocolVersion)" }
@@ -42,13 +42,17 @@ public enum PrivilegedFact: String, CaseIterable, Sendable {
     case fullDiskAccess = "helper.fullDiskAccess"
     /// Allowed grants for the most far-reaching privacy services, from the system TCC.db (`PrivacyGrants`).
     case tccGrants = "tcc.grants"
+    /// The launch jobs in /Library/LaunchDaemons and /Library/LaunchAgents, read as root: the same parsed items as
+    /// `launchd.items` (label, program, script, signature; never the plist itself). Some agents install their plists
+    /// readable by root only, which leaves those items unchecked for the CLI (`LaunchItemsCollector.fillUnreadable`).
+    case launchdSystemItems = "launchd.systemItems"
 
     /// Facts the helper can only read with Full Disk Access. Without it they're reported as missing for that
     /// reason (never as an empty value), so rules that use them come out unknown rather than passed.
     public var needsFullDiskAccess: Bool {
         switch self {
         case .tccGrants: return true
-        case .mdmPayloadTypes, .mdmProfiles, .listeningTCP, .fullDiskAccess: return false
+        case .mdmPayloadTypes, .mdmProfiles, .listeningTCP, .fullDiskAccess, .launchdSystemItems: return false
         }
     }
 }

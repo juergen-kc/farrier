@@ -12,7 +12,7 @@ import Foundation
 public func collectAllFacts() -> CollectionResult {
     let base = SystemCollectors().collect()
     #if os(macOS)
-    return base.merging(HelperClient.collectPrivilegedFacts())
+    return base.merging(HelperClient.collectPrivilegedFacts()).withPrivilegedLaunchItems()
     #else
     return base
     #endif

@@ -34,6 +34,39 @@ public struct CollectionResult: Sendable {
     /// Adds another result (for example the helper's T1 facts) to this one.
     /// When both have a note for the same fact, the one that collected it wins (the other's note is dropped), so a
     /// fact is never shown as both collected and unavailable. If both collected it, `other`'s value and note win.
+    /// Fills `launchd.items` entries the CLI couldn't read from the helper's `launchd.systemItems`, then drops that
+    /// helper-only fact (it only exists to fill these in). If the helper couldn't provide it, its note stays.
+    public func withPrivilegedLaunchItems() -> CollectionResult {
+        let helperFact = "launchd.systemItems"
+        guard let privileged = facts[helperFact] else { return self }
+        var f = facts
+        f[helperFact] = nil
+        var n = notes.filter { $0.fact != helperFact }
+        if let items = f[LaunchItemsCollector.fact] {
+            let (merged, filled, dropped) = LaunchItemsCollector.fillUnreadable(items, from: privileged)
+            f[LaunchItemsCollector.fact] = merged
+            if filled + dropped > 0, let i = n.firstIndex(where: { $0.fact == LaunchItemsCollector.fact }) {
+                let old = n[i]
+                // The CLI counted its unchecked items before the merge: count them again.
+                let unchecked = (merged.array ?? []).filter { $0.object?["signature"]?.object?["notarized"] == nil }.count
+                var detail = old.detail ?? ""
+                // Dropped placeholders change the total too.
+                if let re = try? NSRegularExpression(pattern: #"^\d+ item\(s\)"#) {
+                    detail = re.stringByReplacingMatches(in: detail, range: NSRange(detail.startIndex..., in: detail),
+                                                         withTemplate: "\((merged.array ?? []).count) item(s)")
+                }
+                if let re = try? NSRegularExpression(pattern: #", \d+ not fully checked"#) {
+                    detail = re.stringByReplacingMatches(in: detail, range: NSRange(detail.startIndex..., in: detail),
+                                                         withTemplate: unchecked > 0 ? ", \(unchecked) not fully checked" : "")
+                }
+                let extra = "\(filled) read through the helper" + (dropped > 0 ? ", \(dropped) without a program dropped" : "")
+                n[i] = CollectionNote(fact: old.fact, status: old.status, source: old.source + " + helper",
+                                      detail: [detail.isEmpty ? nil : detail, extra].compactMap { $0 }.joined(separator: "; "))
+            }
+        }
+        return CollectionResult(facts: f, notes: n)
+    }
+
     public func merging(_ other: CollectionResult) -> CollectionResult {
         let mine = notes.filter { other.facts[$0.fact] == nil }
         let theirs = other.notes.filter { other.facts[$0.fact] != nil || facts[$0.fact] == nil }

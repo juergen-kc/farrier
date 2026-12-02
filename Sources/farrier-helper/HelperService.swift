@@ -374,6 +374,15 @@ enum PrivilegedFacts {
             }
         case .tccGrants:
             return TCCDatabase.grants(path: FullDiskAccess.probePaths[0])
+        case .launchdSystemItems:
+            // The system folders only: the caller's own LaunchAgents are readable by the CLI. The caller's home (the
+            // console user's: `readPrivileged` refuses anyone else) still marks their privacy-protected folders, so a job
+            // whose program is in ~/Documents is left unchecked here too, as it is for the CLI.
+            let uid = NSXPCConnection.current()?.effectiveUserIdentifier ?? 0
+            let home = uid == 0 ? "/var/empty" : (getpwuid(uid).map { String(cString: $0.pointee.pw_dir) } ?? "/var/empty")
+            let collector = LaunchItemsCollector(home: home, locations: LaunchItemsCollector.systemLocations)
+            let (value, note) = collector.collect()
+            return (value, value == nil ? (note.detail ?? note.status.rawValue) : nil)
         }
     }
 
