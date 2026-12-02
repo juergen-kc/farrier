@@ -43,6 +43,15 @@ import Testing
         #expect(r.facts[LaunchItemsCollector.fact]?.array?.first?.object?["readByHelper"] == .bool(true))
         let note = r.notes.first { $0.fact == LaunchItemsCollector.fact }
         #expect(note?.detail == "1 item(s); 1 read through the helper")
+
+        // Only a placeholder the helper doesn't list: it's dropped, and the total says 0 (PR #50 review).
+        let placeholder = CollectionResult(
+            facts: [LaunchItemsCollector.fact: .array([Self.item(d + "p.plist", "system-daemon", Self.unreadable)]),
+                    "launchd.systemItems": .array([])],
+            notes: [CollectionNote(fact: LaunchItemsCollector.fact, status: .collected, source: "/Library/LaunchDaemons", detail: "1 item(s), 1 not fully checked")])
+            .withPrivilegedLaunchItems()
+        #expect(placeholder.facts[LaunchItemsCollector.fact]?.array?.isEmpty == true)
+        #expect(placeholder.notes.first?.detail == "0 item(s); 0 read through the helper, 1 without a program dropped")
         #expect(!r.notes.contains { $0.fact == "launchd.systemItems" })
 
         // Without the helper's fact, nothing changes (its note, saying why, stays).
@@ -63,6 +72,13 @@ import Testing
     }
 }
 
+final class Probe: @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [String] = []
+    func add(_ p: String) { lock.lock(); list.append(p); lock.unlock() }
+    var paths: [String] { lock.lock(); defer { lock.unlock() }; return list }
+}
+
 @Suite struct LaunchItemsWorkingDirectoryTests {
     // The VM's com.jumpcloud.agent-updater: `bin/jumpcloud-agent-updater`, which launchd runs from WorkingDirectory.
     let exists: (String) -> Bool = { ["/opt/jc/bin/jumpcloud-agent-updater", "/usr/bin/true"].contains($0) }
@@ -77,11 +93,26 @@ import Testing
         #expect(LaunchItemsCollector.program(from: args, fileExists: exists).program == "/opt/jc/bin/jumpcloud-agent-updater")
     }
 
+    @Test func aWorkingDirectoryInAProtectedFolderIsNeverProbed() {
+        let home = "/Users/u"
+        let probed = Probe()
+        let collector = LaunchItemsCollector(
+            home: home, locations: [.init(path: "/Library/LaunchDaemons", scope: "system-daemon")],
+            fileExists: { path in probed.add(path); return path == "/Library/LaunchDaemons" || path.hasSuffix(".plist") },
+            readFile: { _ in Data(#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>x</string><key>Program</key><string>bin/agent</string><key>WorkingDirectory</key><string>/Users/u/Documents/tools</string></dict></plist>"#.utf8) },
+            listDirectory: { _ in ["x.plist"] })
+        var cache: [String: CodeSignatureInfo?] = [:]
+        let item = collector.item(plist: "/Library/LaunchDaemons/x.plist", scope: "system-daemon", cache: &cache)
+        #expect(item?.object?["error"]?.string?.contains("privacy-protected") == true)
+        #expect(!probed.paths.contains { $0.hasPrefix(home + "/Documents") })
+    }
+
     @Test func relativeProgramWithoutAUsableWorkingDirectoryStaysUnresolved() {
         let none = LaunchItemsCollector.program(from: ["Program": .string("bin/x")], fileExists: exists)
         #expect(none.program == nil && none.problem?.contains("has no WorkingDirectory") == true)
+        // A missing program is joined, not probed: `item` checks protected folders, then existence (PR #50 review).
         let missing = LaunchItemsCollector.program(from: ["Program": .string("bin/x"), "WorkingDirectory": .string("/opt/jc")], fileExists: exists)
-        #expect(missing.program == nil && missing.problem?.contains("in WorkingDirectory /opt/jc") == true)
+        #expect(missing.program == "/opt/jc/bin/x" && missing.problem == nil)
         // A relative WorkingDirectory isn't trusted.
         let rel = LaunchItemsCollector.program(from: ["Program": .string("bin/jumpcloud-agent-updater"), "WorkingDirectory": .string("opt/jc")], fileExists: exists)
         #expect(rel.program == nil)

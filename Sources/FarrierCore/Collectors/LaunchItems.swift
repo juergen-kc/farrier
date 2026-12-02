@@ -185,16 +185,15 @@ public struct LaunchItemsCollector: Sendable {
         func resolve(_ name: String) -> String? {
             if name.hasPrefix("/") { return name }
             if name.contains("/") {
-                guard let wd = workingDirectory else { return nil }
-                let joined = (wd as NSString).appendingPathComponent(name)
-                return fileExists(joined) ? joined : nil
+                // Not probed here: the directory could be privacy-protected (~/Documents), and even a stat there can
+                // prompt. `item` checks the result against those folders first, then whether it exists, as for an
+                // absolute path.
+                return workingDirectory.map { ($0 as NSString).appendingPathComponent(name) }
             }
             return searchPath.map({ $0 + "/" + name }).first(where: fileExists)
         }
         guard var path = resolve(first) else {
-            let where_ = first.contains("/") && !first.hasPrefix("/")
-                ? (workingDirectory.map { " in WorkingDirectory \($0)" } ?? " and the job has no WorkingDirectory")
-                : ""
+            let where_ = first.contains("/") && !first.hasPrefix("/") ? " and the job has no WorkingDirectory" : ""
             return (nil, arguments, "program `\(first)` is not an absolute path and wasn't found\(where_)")
         }
         // `env [VAR=value…] command …`: the command is what runs.

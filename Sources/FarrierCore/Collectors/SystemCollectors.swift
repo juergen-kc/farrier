@@ -50,6 +50,11 @@ public struct CollectionResult: Sendable {
                 // The CLI counted its unchecked items before the merge: count them again.
                 let unchecked = (merged.array ?? []).filter { $0.object?["signature"]?.object?["notarized"] == nil }.count
                 var detail = old.detail ?? ""
+                // Dropped placeholders change the total too.
+                if let re = try? NSRegularExpression(pattern: #"^\d+ item\(s\)"#) {
+                    detail = re.stringByReplacingMatches(in: detail, range: NSRange(detail.startIndex..., in: detail),
+                                                         withTemplate: "\((merged.array ?? []).count) item(s)")
+                }
                 if let re = try? NSRegularExpression(pattern: #", \d+ not fully checked"#) {
                     detail = re.stringByReplacingMatches(in: detail, range: NSRange(detail.startIndex..., in: detail),
                                                          withTemplate: unchecked > 0 ? ", \(unchecked) not fully checked" : "")
