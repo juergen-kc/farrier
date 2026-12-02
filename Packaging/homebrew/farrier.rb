@@ -48,9 +48,11 @@ cask "farrier" do
         "~/Library/Logs/Farrier",
       ]
 
+  # Homebrew shows this after every install and upgrade; upgrades keep the helper's registration and the approval key.
   caveats <<~EOS
-    Then, as yourself:
+    After the first install, as yourself:
       farrier helper register   # allow Farrier in System Settings → General → Login Items
       farrier setup             # the approval key (an admin dialog appears)
+    Upgrades keep both; `farrier helper status` checks them.
   EOS
 end
