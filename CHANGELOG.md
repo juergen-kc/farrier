@@ -3,7 +3,7 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
-## Unreleased
+## 0.4.4
 
 - Homebrew cask: the note shown after installing says `farrier helper register` and `farrier setup` are for the first
   install only. Homebrew shows it after every upgrade too, and upgrades keep both.
