@@ -66,6 +66,10 @@
   - It takes fact identifiers, never paths.
   - It resolves user locations for the console user itself.
   - It applies the console-session check to T1 reads as well, not just to approvals.
+  - `launchd.systemItems` reads the plists in `/Library/LaunchDaemons` and `/Library/LaunchAgents` as root (some
+    agents install them readable by root only) and returns the same parsed fields as the CLI's `launchd.items`:
+    label, program, script, signature. Never the plist itself, and never a program inside the caller's
+    privacy-protected folders, which it treats as the CLI does.
 - The helper has a fixed verb set. Payloads are typed and versioned, and unknown fields are rejected.
 - The helper **re-derives** everything. It re-matches each item against the rule's allowed roots, resolves
   paths with `O_NOFOLLOW`, checks the owner, refuses hard-linked files with a link count above 1, and

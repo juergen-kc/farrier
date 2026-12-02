@@ -3,6 +3,12 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
+## Unreleased
+
+- Posture and inventory: launch daemons and agents whose plist only root can read (the JumpCloud agent installs six)
+  are now read by the privileged helper, so they're checked instead of keeping both launch-item checks at "unknown".
+  The helper returns the same parsed fields as before, never the plist itself.
+
 ## 0.4.4
 
 - Homebrew cask: the note shown after installing says `farrier helper register` and `farrier setup` are for the first

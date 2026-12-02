@@ -40,15 +40,43 @@ public struct LaunchItemsCollector: Sendable {
             defer { try? handle.close() }
             return try? handle.read(upToCount: 2)
         }
-        self.locations = locations ?? [
-            Location(path: "/Library/LaunchDaemons", scope: "system-daemon"),
-            Location(path: "/Library/LaunchAgents", scope: "system-agent"),
-            Location(path: home + "/Library/LaunchAgents", scope: "user-agent"),
-        ]
+        self.locations = locations ?? Self.systemLocations + [Location(path: home + "/Library/LaunchAgents", scope: "user-agent")]
         self.fileExists = fileExists
         self.readFile = readFile
         self.listDirectory = listDirectory
         self.signatures = signatures
+    }
+
+    /// The system folders, which the helper also reads as root (`launchd.systemItems`).
+    public static let systemLocations = [
+        Location(path: "/Library/LaunchDaemons", scope: "system-daemon"),
+        Location(path: "/Library/LaunchAgents", scope: "system-agent"),
+    ]
+
+    /// `launchd.items` with each system item the CLI couldn't read replaced by the helper's reading of the same plist
+    /// (`launchd.systemItems`). An unreadable plist the helper doesn't list isn't a job launchd can run (no program),
+    /// so it's dropped. Items the CLI read itself, and user agents, are kept as they are. Returns how many were filled.
+    public static func fillUnreadable(_ items: FactValue, from privileged: FactValue) -> (items: FactValue, filled: Int, dropped: Int) {
+        guard let mine = items.array, let theirs = privileged.array else { return (items, 0, 0) }
+        var byPlist: [String: FactValue] = [:]
+        for item in theirs { if let p = item.object?["plist"]?.string { byPlist[p] = item } }
+        let systemScopes = Set(systemLocations.map(\.scope))
+        var out: [FactValue] = []
+        var filled = 0, dropped = 0
+        for item in mine {
+            guard let o = item.object, o["error"]?.string == "cannot read the plist",
+                  let scope = o["scope"]?.string, systemScopes.contains(scope), let plist = o["plist"]?.string else {
+                out.append(item); continue
+            }
+            if let replacement = byPlist[plist] {
+                var r = replacement.object ?? [:]
+                r["readByHelper"] = .bool(true)
+                out.append(.object(r)); filled += 1
+            } else {
+                dropped += 1
+            }
+        }
+        return (.array(out), filled, dropped)
     }
 
     static let searchPath = ["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/usr/libexec"]
