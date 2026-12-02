@@ -8,6 +8,10 @@ schemas and file formats. Each section below is the text of its GitHub release.
 - Homebrew cask: the note shown after installing says `farrier helper register` and `farrier setup` are for the first
   install only. Homebrew shows it after every upgrade too, and upgrades keep both.
 - `farrier helper status` also shows the approval key (ready and how old, or what to do), not only with `--json`.
+- Posture: benchmark mappings verified against mSCP (macOS 26, `tahoe` branch). 22 checks map to an mSCP rule, now
+  with the CIS benchmark section and NIST 800-53r5 controls that mSCP cites. New: security updates (CIS 1.5) and App
+  Store updates (CIS 1.4). Removed: the automatic update check's mSCP rule, which mSCP dropped for macOS 26.
+  `scripts/check-mappings.py` re-checks the mappings against an mSCP checkout.
 
 ## 0.4.3
 

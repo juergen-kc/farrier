@@ -40,7 +40,7 @@ blast radius. Every change is:
 | Area | Examples |
 |---|---|
 | **Hygiene and cleanup** | User and system caches and logs, Homebrew downloads, Xcode DerivedData, archives, device support and unavailable simulators, npm, Cargo and Gradle caches, all moved to a quarantine first. Disk usage explained, including APFS local snapshots. |
-| **Posture** | FileVault, SIP, the sealed system volume, Gatekeeper, firewall, update settings, sharing services, accounts (root, guest, automatic login), screen lock, launch items with signature and notarization status. Inventory adds profiles, system extensions, privacy (TCC) grants and admins. Checks carry provisional [mSCP](https://github.com/usnistgov/macos_security) / CIS mappings, not yet verified. |
+| **Posture** | FileVault, SIP, the sealed system volume, Gatekeeper, firewall, update settings, sharing services, accounts (root, guest, automatic login), screen lock, launch items with signature and notarization status. Inventory adds profiles, system extensions, privacy (TCC) grants and admins. Checks map to [mSCP](https://github.com/usnistgov/macos_security) rule IDs, with the CIS benchmark sections and NIST 800-53r5 controls mSCP cites (macOS 26 baseline). |
 | **Inventory and drift** | Snapshot system state, then diff it later to find new launch agents, profiles, admins, extensions or listening ports |
 | **Patching** | Pending macOS, Homebrew, Mac App Store and Sparkle app updates; Homebrew and App Store updates installed on approval |
 | **Debugging** | Unified log queries, wake and sleep history, crash and panic reports, processes, network diagnostics, sysdiagnose summaries |
