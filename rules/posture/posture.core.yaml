@@ -1,5 +1,8 @@
 # Example posture pack. See docs/RULE_PACKS.md for the format.
-# Benchmark mappings are placeholders and must be verified against the current mSCP and CIS releases.
+# Benchmark mappings come from the macOS Security Compliance Project (mSCP, github.com/usnistgov/macos_security),
+# `tahoe` branch (macOS 26) at commit cf656e8: `mscp` is the mSCP rule ID, and `cis` (CIS Apple macOS benchmark
+# section) and `nist800-53r5` are copied from that rule's references. Rules without an mSCP counterpart have none.
+# mSCP has no macOS 27 baseline yet; re-check when it does (scripts/check-mappings.py).
 pack:
   id: posture.core
   title: Core macOS security posture
@@ -21,6 +24,8 @@ rules:
         MDM so the recovery key is escrowed.
     mappings:
       mscp: system_settings_filevault_enforce
+      cis: "2.6.6"
+      nist800-53r5: "SC-28, SC-28(1)"
 
   - id: posture.core.sip
     title: System Integrity Protection is enabled
@@ -34,6 +39,8 @@ rules:
         SIP can only be re-enabled from recoveryOS: run `csrutil enable`, then restart.
     mappings:
       mscp: os_sip_enable
+      cis: "5.1.2"
+      nist800-53r5: "AC-3, AU-9, AU-9(3), CM-5, CM-5(6), SC-4, SI-2, SI-7"
 
   - id: posture.core.gatekeeper
     title: Gatekeeper is enabled
@@ -49,6 +56,8 @@ rules:
       action: gatekeeper.enable          # allowlisted helper setting (T4)
     mappings:
       mscp: os_gatekeeper_enable
+      cis: "2.6.5"
+      nist800-53r5: "CM-14, CM-5, SI-7(1), SI-7(15), SI-3"
 
   - id: posture.core.firewall
     title: Application firewall is enabled
@@ -64,6 +73,8 @@ rules:
       action: firewall.enable
     mappings:
       mscp: system_settings_firewall_enable
+      cis: "2.2.1"
+      nist800-53r5: "AC-4, SC-7(12), CM-7, CM-7(1), SC-7"
 
   - id: posture.core.auto-security-updates
     title: Security responses and system files install automatically
@@ -81,6 +92,10 @@ rules:
     remediation:
       automatic: true
       action: softwareupdate.enableSecurityAutoInstall
+    mappings:
+      mscp: system_settings_critical_update_install_enforce, os_config_data_install_enforce
+      cis: "1.5"
+      nist800-53r5: "SI-2, SI-3, SI-2(5)"
 
   - id: posture.core.unsigned-launch-items
     title: No unsigned or un-notarized launch agents or daemons
@@ -113,6 +128,8 @@ rules:
       action: firewall.stealthEnable
     mappings:
       mscp: system_settings_firewall_stealth_mode_enable
+      cis: "2.2.2"
+      nist800-53r5: "CM-7, CM-7(1), SC-7(16), SC-7"
 
   - id: posture.core.remote-management-off
     title: Remote Management (Apple Remote Desktop) is off
@@ -127,6 +144,8 @@ rules:
         Sharing. If an MDM or IT team uses it, leave it on and limit access to specific users there.
     mappings:
       mscp: system_settings_remote_management_disable
+      cis: "2.3.3.5"
+      nist800-53r5: "CM-7, CM-7(1)"
 
   - id: posture.core.screen-sharing-off
     title: Screen Sharing is off
@@ -141,6 +160,8 @@ rules:
         opens port 5900) in System Settings → General → Sharing.
     mappings:
       mscp: system_settings_screen_sharing_disable
+      cis: "2.3.3.1"
+      nist800-53r5: "AC-3, AC-17"
 
   - id: posture.core.remote-login-off
     title: Remote Login (SSH) is off
@@ -156,6 +177,8 @@ rules:
         users who need it.
     mappings:
       mscp: system_settings_ssh_disable
+      cis: "2.3.3.4"
+      nist800-53r5: "CM-7, CM-7(1), AC-17"
 
   - id: posture.core.scripted-launch-items
     title: No launch agents or daemons run scripts
@@ -178,6 +201,8 @@ rules:
   # Software update: an unset key takes Apple's documented default (`default:`, from the com.apple.SoftwareUpdate
   # payload in apple/device-management), only where that default matches what an unconfigured Mac does. The
   # automatic-install keys stay unknown when unset: their documented default is true, but Setup Assistant asks.
+  # No mapping: mSCP's system_settings_software_update_enforce (AutomaticCheckEnabled, CIS 1.2 for macOS 15) was
+  # dropped for macOS 26, where CIS 1.2 is the automatic download (update-download).
   - id: posture.core.update-check
     title: macOS checks for updates automatically
     kind: check
@@ -192,8 +217,6 @@ rules:
       automatic: false
       guidance: >
         Turn on "Check for updates" in System Settings → General → Software Update → Automatic Updates (ⓘ).
-    mappings:
-      mscp: system_settings_software_update_enforce
 
   - id: posture.core.update-download
     title: New updates are downloaded automatically
@@ -212,6 +235,7 @@ rules:
         Automatic Updates (ⓘ).
     mappings:
       mscp: system_settings_software_update_download_enforce
+      cis: "1.2"
 
   - id: posture.core.install-macos-updates
     title: macOS updates install automatically
@@ -230,6 +254,7 @@ rules:
         The Mac then restarts on its own to finish an update, usually overnight.
     mappings:
       mscp: system_settings_install_macos_updates_enforce
+      cis: "1.3"
 
   - id: posture.core.app-store-updates
     title: App Store apps update automatically
@@ -249,6 +274,10 @@ rules:
         Update → Automatic Updates (ⓘ).
 
   # System integrity and accounts.
+    mappings:
+      mscp: os_software_update_app_update_enforce
+      cis: "1.4"
+
   - id: posture.core.authenticated-root
     title: The system volume is sealed (Authenticated Root)
     kind: check
@@ -263,6 +292,8 @@ rules:
         from Recovery with `csrutil authenticated-root enable` and restart.
     mappings:
       mscp: os_authenticated_root_enable
+      cis: "5.1.4"
+      nist800-53r5: "AC-3, CM-5, SC-34, SI-7(6), SI-7, MA-4(1)"
 
   - id: posture.core.root-account-disabled
     title: The root account is disabled
@@ -277,6 +308,8 @@ rules:
         (Edit → Disable Root User) or with `dsenableroot -d`, and use `sudo` from an admin account instead.
     mappings:
       mscp: os_root_disable
+      cis: "5.6"
+      nist800-53r5: "IA-2, IA-2(5)"
 
   - id: posture.core.guest-account-off
     title: The guest account is off
@@ -293,6 +326,8 @@ rules:
         Turn off "Allow guests to log in to this computer" in System Settings → Users & Groups → Guest User.
     mappings:
       mscp: system_settings_guest_account_disable
+      cis: "2.13.1"
+      nist800-53r5: "AC-2, AC-2(9)"
 
   - id: posture.core.automatic-login-off
     title: Automatic login is off
@@ -309,6 +344,8 @@ rules:
         can't be fully effective). Set "Automatically log in as" to Off in System Settings → Users & Groups.
     mappings:
       mscp: system_settings_automatic_login_disable
+      cis: "2.13.3"
+      nist800-53r5: "IA-2, IA-5(13)"
 
   - id: posture.core.password-hints-off
     title: The login window doesn't show password hints
@@ -324,6 +361,8 @@ rules:
         Turn off "Show password hints" in System Settings → Lock Screen. A hint often gives the password away.
     mappings:
       mscp: system_settings_password_hints_disable
+      cis: "2.11.5"
+      nist800-53r5: "IA-6"
 
   - id: posture.core.screen-lock
     title: A password is required within 5 seconds of sleep or the screen saver
@@ -342,10 +381,13 @@ rules:
       guidance: >
         Set "Require password after screen saver begins or display is turned off" to "Immediately" (or 5
         seconds) in System Settings → Lock Screen.
-    mappings:
-      mscp: system_settings_screensaver_ask_for_password_delay_enforce
 
   # Sharing services, from the TCP ports listening on reachable addresses (loopback doesn't count).
+    mappings:
+      mscp: system_settings_screensaver_ask_for_password_delay_enforce
+      cis: "2.11.2"
+      nist800-53r5: "AC-11"
+
   - id: posture.core.file-sharing-off
     title: File Sharing (SMB) is off
     kind: check
@@ -359,6 +401,8 @@ rules:
         If you do, share only the folders that need it, with specific users, and keep guest access off.
     mappings:
       mscp: system_settings_smbd_disable
+      cis: "2.3.3.2"
+      nist800-53r5: "AC-3, AC-17"
 
   - id: posture.core.remote-apple-events-off
     title: Remote Apple Events are off
@@ -373,6 +417,8 @@ rules:
         General → Sharing unless a script elsewhere needs them.
     mappings:
       mscp: system_settings_rae_disable
+      cis: "2.3.3.6"
+      nist800-53r5: "AC-3, AC-17"
 
   - id: posture.core.printer-sharing-off
     title: Printer Sharing is off
@@ -387,6 +433,8 @@ rules:
         this Mac.
     mappings:
       mscp: system_settings_printer_sharing_disable
+      cis: "2.3.3.3"
+      nist800-53r5: "CM-7, CM-7(1)"
 
   - id: posture.core.airplay-receiver-off
     title: AirPlay Receiver is off
@@ -401,3 +449,5 @@ rules:
         don't use it, turn it off in System Settings → General → AirDrop & Handoff.
     mappings:
       mscp: system_settings_airplay_receiver_disable
+      cis: "2.3.1.2"
+      nist800-53r5: "CM-7, CM-7(1)"
