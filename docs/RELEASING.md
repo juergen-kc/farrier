@@ -62,3 +62,48 @@ GitHub release) is copied to the tap by hand. A different tap can be set with th
 `HOMEBREW_TAP_REPO` (`owner/name`).
 
 The tap runs `brew style` and `brew audit` on every change (its own CI).
+
+## Testing a development build on a Mac with the release
+
+`scripts/install.sh` and the Homebrew cask install to the same places (`/Applications/Farrier.app` and the `farrier`
+command in `/opt/homebrew/bin` or `/usr/local/bin`) but don't know about each other.
+
+**Release → development build.** Install over it:
+
+```bash
+SIGN_IDENTITY="Apple Development: …" ./scripts/build-app.sh && sudo ./scripts/install.sh && farrier helper register
+```
+
+`install.sh` replaces the app and writes its own `farrier` wrapper over Homebrew's link. Homebrew still lists the cask
+as installed.
+
+**Development build → release.** Homebrew won't overwrite a `farrier` it didn't create ("It seems there is already a
+Binary at …"). Remove the development install's files first, then reinstall the cask. The wrapper is wherever
+`install.sh` put it: `/opt/homebrew/bin` on Apple silicon, `/usr/local/bin` on Intel, or the `--prefix` you gave it.
+`install.sh` also records it in `/Library/Application Support/Farrier/wrapper-path`. `command -v` finds the one on
+your PATH, so both commands use the same file:
+
+```bash
+W=$(command -v farrier) && echo "$W" && head -3 "$W"    # should say "(scripts/install.sh)"; don't remove someone else's file
+```
+
+```bash
+sudo rm -f "$W" && sudo rm -rf /Applications/Farrier.app
+```
+
+```bash
+brew update && brew reinstall --cask juergen-kc/farrier/farrier && farrier helper register
+```
+
+`brew update` first: `brew reinstall` doesn't refresh the tap, so without it Homebrew may install an older release.
+Don't use `uninstall.sh` for this: it also unregisters the helper and deletes the approval key, which removing the
+files leaves in place.
+
+**Either way, the signature changes** (Apple Development ↔ Developer ID), and macOS ties two grants to it:
+
+- The background item: `farrier helper status` may say `enabled` while the helper doesn't answer ("the helper didn't
+  answer within 15 s"). Turn Farrier off and on in System Settings → General → Login Items (Background App Activity).
+- Full Disk Access: run `farrier helper full-disk-access` and grant it again.
+
+The approval key stays (`farrier helper status` shows it), and so do the journals, plans and exceptions. Upgrades
+between releases (`brew upgrade`) keep all of this; only switching between a development build and a release needs it.

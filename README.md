@@ -117,7 +117,8 @@ sudo ./scripts/install.sh
 ```
 
 To remove everything, run `sudo /Applications/Farrier.app/Contents/Resources/uninstall.sh`. Add `--purge` to also
-delete the journals, plans and exceptions.
+delete the journals, plans and exceptions. To switch between a development build and the Homebrew release on the same
+Mac, see [docs/RELEASING.md](docs/RELEASING.md#testing-a-development-build-on-a-mac-with-the-release).
 
 ## Use it
 
