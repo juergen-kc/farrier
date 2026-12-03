@@ -78,14 +78,17 @@ SIGN_IDENTITY="Apple Development: …" ./scripts/build-app.sh && sudo ./scripts/
 as installed.
 
 **Development build → release.** Homebrew won't overwrite a `farrier` it didn't create ("It seems there is already a
-Binary at …"). Remove the development install's files first, then reinstall the cask:
+Binary at …"). Remove the development install's files first, then reinstall the cask. The wrapper is wherever
+`install.sh` put it: `/opt/homebrew/bin` on Apple silicon, `/usr/local/bin` on Intel, or the `--prefix` you gave it.
+`install.sh` also records it in `/Library/Application Support/Farrier/wrapper-path`. `command -v` finds the one on
+your PATH, so both commands use the same file:
 
 ```bash
-head -3 /opt/homebrew/bin/farrier        # should say "(scripts/install.sh)"; don't remove someone else's file
+W=$(command -v farrier) && echo "$W" && head -3 "$W"    # should say "(scripts/install.sh)"; don't remove someone else's file
 ```
 
 ```bash
-sudo rm -f /opt/homebrew/bin/farrier && sudo rm -rf /Applications/Farrier.app
+sudo rm -f "$W" && sudo rm -rf /Applications/Farrier.app
 ```
 
 ```bash
