@@ -413,6 +413,7 @@ public enum ToolCatalog {
     /// sees what went wrong.
     public static func call(_ name: String, arguments args: [String: Value], context ctx: FarrierContext) -> CallTool.Result {
         do {
+            try checkArguments(name, args)
             switch name {
             case "farrier_status":
                 return try result(Status.current())
@@ -517,6 +518,19 @@ public enum ToolCatalog {
         } catch {
             return message("\(error)")
         }
+    }
+
+    /// Every schema says `additionalProperties: false`; enforce it, so a misspelt option (`flagedOnly`) is an error
+    /// instead of silently running with the default. Unknown tools fall through to the switch's own message.
+    static func checkArguments(_ name: String, _ args: [String: Value]) throws {
+        guard let tool = tools.first(where: { $0.name == name }) else { return }
+        let known = Set(tool.inputSchema.objectValue?["properties"]?.objectValue?.keys.map { $0 } ?? [])
+        let unknown = args.keys.filter { !known.contains($0) }.sorted()
+        guard !unknown.isEmpty else { return }
+        let names = unknown.map { "`\($0)`" }.joined(separator: ", ")
+        let accepted = known.isEmpty ? "it takes no arguments"
+            : "it accepts " + known.sorted().map { "`\($0)`" }.joined(separator: ", ")
+        throw OperationError("\(name) doesn't take \(names); \(accepted)")
     }
 
     static func string(_ v: Value?, _ name: String) throws -> String {
