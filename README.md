@@ -14,7 +14,7 @@ There is no GUI. You drive it by typing commands, or by asking an agent:
 > "Is this machine CIS level 1 compliant? Fix what's safe to fix."
 > "What changed on this Mac since last Monday?"
 
-> **Status:** 0.4.5. 0.4.0 was the first public release. It covers posture checks and fixes, cleanup with a quarantine,
+> **Status:** 0.4.6. 0.4.0 was the first public release. It covers posture checks and fixes, cleanup with a quarantine,
 > inventory and drift, debugging tools, updates, and a JumpCloud adapter, all as a CLI and an MCP server. It has been
 > tested on macOS VMs. Touch ID approval on a physical Mac is still to be confirmed (see [Roadmap](docs/ROADMAP.md)).
 
@@ -67,11 +67,11 @@ brew install --cask juergen-kc/farrier/farrier
 The app is signed with Developer ID and notarized. It has no window: it holds the `farrier` command and the
 privileged helper. Homebrew also puts `farrier` on your PATH.
 
-Or download `Farrier-0.4.5.zip` from [GitHub Releases](https://github.com/juergen-kc/farrier/releases) and check it
+Or download `Farrier-0.4.6.zip` from [GitHub Releases](https://github.com/juergen-kc/farrier/releases) and check it
 against `SHA256SUMS`. Install it owned by root, so nothing running as you can change the app or its helper:
 
 ```bash
-cd ~/Downloads && ditto -x -k Farrier-0.4.5.zip . && sudo ditto Farrier.app /Applications/Farrier.app && sudo chown -R root:wheel /Applications/Farrier.app
+cd ~/Downloads && ditto -x -k Farrier-0.4.6.zip . && sudo ditto Farrier.app /Applications/Farrier.app && sudo chown -R root:wheel /Applications/Farrier.app
 ```
 
 Then add the `farrier` command. It must be a small wrapper script, not a symlink, because through a symlink the

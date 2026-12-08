@@ -3,7 +3,7 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
-## Unreleased
+## 0.4.6
 
 - MCP: tools reject arguments they don't know instead of ignoring them, so a misspelt option (`flagedOnly`) is an
   error that names the accepted ones rather than a run with the default. Every tool schema already said
