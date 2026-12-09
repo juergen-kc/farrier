@@ -1,0 +1,87 @@
+# Farrier's posture checks compared with mSCP
+
+This compares each check in `rules/posture/posture.core.yaml` with the
+[mSCP](https://github.com/usnistgov/macos_security) rule it maps to. mSCP is the macOS Security Compliance Project.
+The comparison uses the `tahoe` branch (macOS 26) at commit cf656e8, the same commit as the mappings. mSCP has no
+macOS 27 branch yet. Re-run `scripts/check-mappings.py` when it has one, and review this page.
+
+## The main difference: what is checked
+
+mSCP checks that a setting is **enforced by a configuration profile**. Most of its checks read the managed value
+through `NSUserDefaults`, for example `com.apple.security.firewall` / `EnableFirewall`. An unmanaged Mac with the
+firewall turned on in System Settings fails mSCP's check.
+
+Farrier checks the **setting as it is now**, whoever set it. It reads the effective state (`socketfilterfw`,
+`spctl`, `fdesetup`, …), and `managedBy` names the payload that would enforce the setting. A Mac that passes Farrier is
+configured correctly. It is not necessarily compliant with a baseline that requires the setting to be locked by MDM.
+For a managed fleet, mSCP's own checks (or the MDM's compliance report) answer the "enforced" question.
+
+Two checks add a profile condition on top of the state:
+
+- FileVault: mSCP also requires `com.apple.MCX` / `dontAllowFDEDisable`. Farrier only checks that FileVault is on.
+- Firewall stealth mode: mSCP's profile also turns the firewall on. Farrier checks the firewall separately.
+
+## Check by check
+
+| Farrier check | mSCP rule | mSCP checks | Farrier checks | Same result? |
+| --- | --- | --- | --- | --- |
+| filevault | system_settings_filevault_enforce | `fdesetup status` is On **and** profile forbids disabling | `fdesetup status` is On | Farrier is laxer (no profile condition) |
+| sip | os_sip_enable | `csrutil status` enabled | `csrutil status` enabled | Yes |
+| gatekeeper | os_gatekeeper_enable | managed `EnableAssessment` true | `spctl --status` enabled | Same setting; state vs. profile |
+| firewall | system_settings_firewall_enable | managed `EnableFirewall` true | firewall state on (or block all) | Same setting; state vs. profile |
+| firewall-stealth | system_settings_firewall_stealth_mode_enable | managed `EnableStealthMode` true | stealth mode on | Same setting; state vs. profile |
+| auto-security-updates | system_settings_critical_update_install_enforce, os_config_data_install_enforce | both keys explicitly true | both keys true, **unset counts as true** (Apple's default) | Farrier passes an unset key; mSCP fails it |
+| update-download | system_settings_software_update_download_enforce | `AutomaticDownload` explicitly true | true, unset counts as true | As above |
+| install-macos-updates | system_settings_install_macos_updates_enforce | `AutomaticallyInstallMacOSUpdates` true | same key true; unset is unknown | Yes, apart from unknown |
+| app-store-updates | os_software_update_app_update_enforce | `AutomaticallyInstallAppUpdates` true | same key true; unset is unknown | Yes, apart from unknown |
+| authenticated-root | os_authenticated_root_enable | `/` mounted `sealed` | `csrutil authenticated-root status` enabled | Yes in practice (both mean an intact sealed system volume) |
+| root-account-disabled | os_root_disable | root has no `AuthenticationAuthority` | the same `dscl` read | Yes |
+| guest-account-off | system_settings_guest_account_disable | managed MCX `DisableGuestAccount` true, `EnableGuestAccount` false | `com.apple.loginwindow` `GuestEnabled` false | Same setting; state vs. profile |
+| automatic-login-off | system_settings_automatic_login_disable | managed `DisableAutoLoginClient` true | no `autoLoginUser` | Same intent; state vs. profile |
+| password-hints-off | system_settings_password_hints_disable | `RetriesUntilHint` explicitly 0 | 0, unset counts as 0 (no hints) | Farrier passes unset; mSCP fails it |
+| screen-lock | system_settings_screensaver_password_enforce, system_settings_screensaver_ask_for_password_delay_enforce | `askForPassword` on; `askForPasswordDelay` ≤ 5 (CIS default) | password required, delay < 6 s | Yes (whole seconds) |
+| remote-login-off | system_settings_ssh_disable | sshd not enabled or loaded in launchd | nothing listens on TCP 22 | Yes: launchd holds port 22 while Remote Login is on |
+| screen-sharing-off | system_settings_screen_sharing_disable | screensharing not enabled or loaded | nothing listens on TCP 5900 | Yes, same launchd socket |
+| file-sharing-off | system_settings_smbd_disable | smbd disabled in launchd | nothing listens on TCP 445 | Yes, same launchd socket |
+| remote-apple-events-off | system_settings_rae_disable | AEServer disabled in launchd | nothing listens on TCP 3031 | Yes, same launchd socket |
+| printer-sharing-off | system_settings_printer_sharing_disable | `cupsctl` `_share_printers=0` | CUPS not listening beyond loopback on 631 | Likely; see below |
+| remote-management-off | system_settings_remote_management_disable | `mdmclient QuerySecurityInfo`: `RemoteDesktopEnabled = 0` | nothing listens on TCP 3283 | **To verify**; see below |
+| airplay-receiver-off | system_settings_airplay_receiver_disable | managed `allowAirPlayIncomingRequests` false | nothing listens on TCP 7000 | Same setting; state vs. profile |
+
+Checks with no mSCP counterpart: `unsigned-launch-items`, `scripted-launch-items`, and `update-check`. mSCP dropped
+the automatic update check for macOS 26.
+
+### To verify on a Mac
+
+- **Remote Management.** ARDAgent's reporting port 3283 is mainly UDP. Turn Remote Management on and run
+  `netstat -anp tcp | grep '\.3283 .*LISTEN'`. If nothing is listed, the check never fails, and it should read
+  `RemoteDesktopEnabled` from `mdmclient QuerySecurityInfo`, as mSCP does. Remote Management also opens 5900, so
+  `screen-sharing-off` fails in the meantime.
+- **Printer Sharing.** Check that CUPS listens on `*.631` while sharing is on and the Mac is idle, not only while
+  `cupsd` is running.
+
+### Severity
+
+Farrier's severities are its own. They follow the risk on a typical Mac rather than mSCP's STIG-derived values. The
+largest gap is Remote Login: mSCP says high, Farrier low. Farrier treats SSH with keys as a normal developer setup, and
+its guidance says to keep it if it's used.
+
+## CIS Level 1 rules Farrier doesn't cover
+
+mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 23 of them. Of the other 77, these could be checked on any
+Mac, managed or not, and are candidates for new checks. The fact needed is in brackets.
+
+- 4.2 / 4.3: built-in web server and NFS off. [existing `network.listeningTCP`: ports 80 and 2049]
+- 2.12.1: no user account has a password hint. [`dscl . -list /Users hint`]
+- 2.13.2: guest access to shared SMB folders off. [`sharing -l`]
+- 5.9: no leftover `/Users/Guest` folder. [file check]
+- 2.3.3.7 / 2.3.3.10: Internet Sharing and Bluetooth Sharing off. [`com.apple.nat`, Bluetooth sharing prefs]
+- 2.3.2.2: time synchronisation on. [`systemsetup -getusingnetworktime` needs root; `timed` state]
+- 2.10.2 / 2.10.3: Power Nap and Wake for network access off. [`pmset -g`]
+- 2.11.1: screen saver starts within 15 minutes (CIS; mSCP recommends 20). [`com.apple.screensaver` `idleTime`, per user]
+- 5.1.3: Apple Mobile File Integrity on. [`nvram boot-args`]
+- 5.3.1 / 5.3.2: internal and external APFS volumes encrypted. [`diskutil apfs list`]
+- 5.4 / 5.5 / 5.11: sudo timeout, timestamp type and logging. [`sudo -V` as root: helper fact]
+
+The rest are profile-only preferences (Apple Intelligence, Siri, Safari, diagnostics, password policy, login window
+text), the audit subsystem (section 3), or manual. Those are better left to an MDM baseline.
