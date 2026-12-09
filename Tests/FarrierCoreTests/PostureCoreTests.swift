@@ -38,9 +38,9 @@ struct PostureCoreTests {
         #expect(Parsers.screenLock(ts + "screenLock delay is 300 seconds\n") == .object(["enabled": .bool(true), "delaySeconds": .int(300)]))
         #expect(Parsers.screenLock(ts + "screenLock is off\n") == .object(["enabled": .bool(false)]))
         #expect(Parsers.screenLock("usage: sysadminctl …") == nil)
-        #expect(Parsers.passwordHintCount("_amavisd\n_appleevents\nroot\njuergen\n") == .int(0))
-        #expect(Parsers.passwordHintCount("root\njuergen         my dog's name\nguest  x\n") == .int(2))
-        #expect(Parsers.passwordHintCount("") == nil)
+        #expect(Parsers.passwordHintCount("") == .int(0))   // only accounts with the attribute are listed
+        #expect(Parsers.passwordHintCount("juergen\n") == .int(0))   // an empty hint
+        #expect(Parsers.passwordHintCount("juergen         my dog's name\nguest  x\n") == .int(2))
         #expect(Parsers.passwordHintCount("DS Error: -14009 (eDSUnknownNodeName)\n") == nil)
     }
 

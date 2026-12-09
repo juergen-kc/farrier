@@ -190,12 +190,13 @@ public enum Parsers {
         return .bool(!trimmed.contains("DisabledUser"))
     }
 
-    /// `dscl . -list /Users hint` → how many local accounts have a password hint. Each line is a record name, followed
-    /// by the hint when there is one. Only the count is kept: a hint often gives the password away.
+    /// `dscl . -list /Users hint` (exit 0) → how many local accounts have a password hint. It lists only the accounts
+    /// that have the attribute, a record name followed by the hint, so no output means none. Only the count is kept: a
+    /// hint often gives the password away.
     public static func passwordHintCount(_ text: String) -> FactValue? {
         let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        // Every Mac has system accounts (root, daemon, …): no lines at all means the listing failed.
-        guard !lines.isEmpty, !lines.contains(where: { $0.hasPrefix("DS Error") || $0.hasPrefix("<dscl_cmd>") }) else { return nil }
+        guard !lines.contains(where: { $0.hasPrefix("DS Error") || $0.hasPrefix("<dscl_cmd>") }) else { return nil }
+        // A name alone is an empty hint.
         return .int(lines.filter { $0.split(whereSeparator: { $0 == " " || $0 == "\t" }).count > 1 }.count)
     }
 

@@ -133,7 +133,7 @@ public struct SystemCollectors: Sendable {
             Parsers.rootAccountEnabled($0.combined)
         },
         Source(fact: "accounts.passwordHintCount", executable: "/usr/bin/dscl", arguments: [".", "-list", "/Users", "hint"]) {
-            Parsers.passwordHintCount($0.stdout)
+            $0.status == 0 ? Parsers.passwordHintCount($0.stdout) : nil
         },
         Source(fact: "screenlock", executable: "/usr/sbin/sysadminctl", arguments: ["-screenLock", "status"]) {
             Parsers.screenLock($0.combined)
