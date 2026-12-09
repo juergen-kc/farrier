@@ -140,7 +140,7 @@ Done:
       privacy grants pointing to Full Disk Access). Still open: login items and background tasks (helper,
       `sfltool dumpbtm`)
 
-- [x] `posture.core`: 25 checks (22 with mSCP mappings). Added: update check, download, macOS and App Store updates;
+- [x] `posture.core`: 29 checks (26 with mSCP mappings). Added: update check, download, macOS and App Store updates;
       the sealed system volume; the root account; guest account, automatic login, password hints; screen lock within
       5 seconds; File Sharing, Remote Apple Events, Printer Sharing, AirPlay Receiver. New T0 facts:
       `sip.authenticatedRoot`, `accounts.rootEnabled`, `screenlock`, `loginwindow.prefs`. **Validated** on a GitHub
