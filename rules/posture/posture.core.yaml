@@ -2,7 +2,7 @@
 # Benchmark mappings come from the macOS Security Compliance Project (mSCP, github.com/usnistgov/macos_security),
 # `tahoe` branch (macOS 26) at commit cf656e8: `mscp` is the mSCP rule ID, and `cis` (CIS Apple macOS benchmark
 # section) and `nist800-53r5` are copied from that rule's references. Rules without an mSCP counterpart have none.
-# mSCP has no macOS 27 baseline yet; re-check when it does (scripts/check-mappings.py).
+# mSCP has no macOS 27 baseline yet; re-check when it does (scripts/check-mappings.py, docs/MSCP_COMPARISON.md).
 pack:
   id: posture.core
   title: Core macOS security posture
@@ -272,11 +272,11 @@ rules:
       guidance: >
         Turn on "Install application updates from the App Store" in System Settings → General → Software
         Update → Automatic Updates (ⓘ).
-
-  # System integrity and accounts.
     mappings:
       mscp: os_software_update_app_update_enforce
       cis: "1.4"
+
+  # System integrity and accounts.
 
   - id: posture.core.authenticated-root
     title: The system volume is sealed (Authenticated Root)
@@ -381,12 +381,12 @@ rules:
       guidance: >
         Set "Require password after screen saver begins or display is turned off" to "Immediately" (or 5
         seconds) in System Settings → Lock Screen.
-
-  # Sharing services, from the TCP ports listening on reachable addresses (loopback doesn't count).
     mappings:
-      mscp: system_settings_screensaver_ask_for_password_delay_enforce
+      mscp: system_settings_screensaver_password_enforce, system_settings_screensaver_ask_for_password_delay_enforce
       cis: "2.11.2"
       nist800-53r5: "AC-11"
+
+  # Sharing services, from the TCP ports listening on reachable addresses (loopback doesn't count).
 
   - id: posture.core.file-sharing-off
     title: File Sharing (SMB) is off
