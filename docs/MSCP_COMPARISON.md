@@ -45,18 +45,20 @@ Two checks add a profile condition on top of the state:
 | file-sharing-off | system_settings_smbd_disable | smbd disabled in launchd | nothing listens on TCP 445 | Yes, same launchd socket |
 | remote-apple-events-off | system_settings_rae_disable | AEServer disabled in launchd | nothing listens on TCP 3031 | Yes, same launchd socket |
 | printer-sharing-off | system_settings_printer_sharing_disable | `cupsctl` `_share_printers=0` | CUPS not listening beyond loopback on 631 | Likely; see below |
-| remote-management-off | system_settings_remote_management_disable | `mdmclient QuerySecurityInfo`: `RemoteDesktopEnabled = 0` | nothing listens on TCP 3283 | **To verify**; see below |
+| remote-management-off | system_settings_remote_management_disable | `mdmclient QuerySecurityInfo`: `RemoteDesktopEnabled = 0` | nothing listens on TCP 3283 | Yes: ARDAgent listens on TCP 3283 while it's on (checked on macOS 27.2.1) |
 | airplay-receiver-off | system_settings_airplay_receiver_disable | managed `allowAirPlayIncomingRequests` false | nothing listens on TCP 7000 | Same setting; state vs. profile |
 
 Checks with no mSCP counterpart: `unsigned-launch-items`, `scripted-launch-items`, and `update-check`. mSCP dropped
 the automatic update check for macOS 26.
 
+### Checked on a Mac
+
+- **Remote Management** (macOS 27.2.1 VM). With Remote Management on, `netstat -anp tcp` lists `*.3283` (tcp46) and
+  `*.5900` listening, and `mdmclient QuerySecurityInfo` reports `RemoteDesktopEnabled = 1`. The port check and mSCP's
+  check agree. Remote Management also opens 5900, so `screen-sharing-off` fails too, as its guidance says.
+
 ### To verify on a Mac
 
-- **Remote Management.** ARDAgent's reporting port 3283 is mainly UDP. Turn Remote Management on and run
-  `netstat -anp tcp | grep '\.3283 .*LISTEN'`. If nothing is listed, the check never fails, and it should read
-  `RemoteDesktopEnabled` from `mdmclient QuerySecurityInfo`, as mSCP does. Remote Management also opens 5900, so
-  `screen-sharing-off` fails in the meantime.
 - **Printer Sharing.** Check that CUPS listens on `*.631` while sharing is on and the Mac is idle, not only while
   `cupsd` is running.
 
