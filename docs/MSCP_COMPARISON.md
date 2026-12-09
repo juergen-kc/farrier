@@ -59,8 +59,10 @@ the automatic update check for macOS 26.
 
 ### To verify on a Mac
 
-- **Printer Sharing.** Check that CUPS listens on `*.631` while sharing is on and the Mac is idle, not only while
-  `cupsd` is running.
+- **Printer Sharing.** With sharing off (`cupsctl`: `_share_printers=0`), CUPS listens on 631 only on loopback
+  (`127.0.0.1`, `::1`), which the check ignores, so it passes (macOS 27.2.1 VM). The VM has no printer, so sharing
+  couldn't be turned on. Still to check on a Mac with a printer: that CUPS listens on `*.631` while sharing is on and
+  the Mac is idle, not only while `cupsd` is running.
 
 ### Severity
 
