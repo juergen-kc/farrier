@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 30 checks")
+@Suite("posture.core: the 34 checks")
 struct PostureCoreTests {
-    @Test func packHas30ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas34ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 30)
-        #expect(Set(rules.map(\.id)).count == 30)
+        #expect(rules.count == 34)
+        #expect(Set(rules.map(\.id)).count == 34)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 27)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 31)
     }
 
     @Test func parsers() {
@@ -41,6 +41,26 @@ struct PostureCoreTests {
         #expect(Parsers.smbGuestAccess(ts + "SMB guest access disabled.\n") == .bool(false))
         #expect(Parsers.smbGuestAccess(ts + "SMB guest access enabled.\n") == .bool(true))
         #expect(Parsers.smbGuestAccess("usage: sysadminctl …") == nil)
+        #expect(Parsers.bluetoothSharing(CommandResult(status: 0, stdout: "1\n")) == .bool(true))
+        #expect(Parsers.bluetoothSharing(CommandResult(status: 0, stdout: "0\n")) == .bool(false))
+        #expect(Parsers.bluetoothSharing(CommandResult(status: 1, stdout: "", stderr: "Domain 'com.apple.Bluetooth' not found.\n")) == .bool(false))
+        #expect(Parsers.bluetoothSharing(CommandResult(status: 1, stdout: "", stderr:
+            "The domain/default pair of (com.apple.Bluetooth, PrefKeyServicesEnabled) does not exist\n")) == .bool(false))
+        #expect(Parsers.bluetoothSharing(CommandResult(status: 1, stdout: "", stderr: "Could not open prefs\n")) == nil)
+        let pmset = """
+        Battery Power:
+         Sleep On Power Button 1
+         powernap             0
+         womp                 0
+        AC Power:
+         Sleep On Power Button 1
+         powernap             1
+         womp                 0
+        """
+        #expect(Parsers.powerSettings(pmset) == .object(["powernap": .bool(true), "womp": .bool(false)]))
+        // A desktop that lists no womp: left out, so the rule's default (off) applies.
+        #expect(Parsers.powerSettings("AC Power:\n powernap             0\n") == .object(["powernap": .bool(false)]))
+        #expect(Parsers.powerSettings("") == nil)
         func users(_ records: String...) -> String {
             """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -74,6 +94,36 @@ struct PostureCoreTests {
         #expect(try status("posture.core.smb-guest-access-off", ["smb.guestAccess": .bool(false)]) == .pass)
         #expect(try status("posture.core.smb-guest-access-off", ["smb.guestAccess": .bool(true)]) == .fail)
         #expect(try status("posture.core.smb-guest-access-off", [:]) == .unknown)
+        #expect(try status("posture.core.internet-sharing-off", ["sharing.internet": .bool(false)]) == .pass)
+        #expect(try status("posture.core.internet-sharing-off", ["sharing.internet": .bool(true)]) == .fail)
+        #expect(try status("posture.core.bluetooth-sharing-off", ["sharing.bluetooth": .bool(false)]) == .pass)
+        #expect(try status("posture.core.bluetooth-sharing-off", ["sharing.bluetooth": .bool(true)]) == .fail)
+        #expect(try status("posture.core.power-nap-off", ["power.settings": .object(["powernap": .bool(false)])]) == .pass)
+        #expect(try status("posture.core.power-nap-off", ["power.settings": .object(["powernap": .bool(true)])]) == .fail)
+        #expect(try status("posture.core.wake-for-network-off", ["power.settings": .object([:])]) == .pass)
+        #expect(try status("posture.core.wake-for-network-off", ["power.settings": .object(["womp": .bool(true)])]) == .fail)
+        #expect(try status("posture.core.wake-for-network-off", [:]) == .unknown)
+    }
+
+    @Test func internetSharingFromTheNatPlist() {
+        func collect(_ files: [String: Data]) -> FactValue? {
+            SystemCollectors(runner: RecordedRunner([:]), readFile: { files[$0] },
+                             fileExists: { files[$0] != nil || $0 == "/Library/Preferences/SystemConfiguration" })
+                .collect().facts["sharing.internet"]
+        }
+        let nat = "/Library/Preferences/SystemConfiguration/com.apple.nat.plist"
+        let mcx = "/Library/Managed Preferences/com.apple.MCX.plist"
+        // Never set up: no plist, off.
+        #expect(collect([:]) == .bool(false))
+        #expect(collect([nat: plist(["NAT": ["Enabled": 1]])]) == .bool(true))
+        #expect(collect([nat: plist(["NAT": ["Enabled": 0]])]) == .bool(false))
+        // The managed control wins.
+        #expect(collect([nat: plist(["NAT": ["Enabled": 1]]), mcx: plist(["forceInternetSharingOff": true])]) == .bool(false))
+        // No SystemConfiguration folder at all: unknown, not "off".
+        #expect(SystemCollectors(runner: RecordedRunner([:]), readFile: { _ in nil }, fileExists: { _ in false })
+            .collect().facts["sharing.internet"] == nil)
+        // A plist that can't be parsed: unknown.
+        #expect(collect([nat: Data("garbage".utf8)]) == nil)
     }
 
     @Test func guestHomeFolderIsOnlyWhetherItExists() {
