@@ -132,7 +132,7 @@ public struct SystemCollectors: Sendable {
         Source(fact: "accounts.rootEnabled", executable: "/usr/bin/dscl", arguments: [".", "-read", "/Users/root", "AuthenticationAuthority"]) {
             Parsers.rootAccountEnabled($0.combined)
         },
-        Source(fact: "accounts.passwordHintCount", executable: "/usr/bin/dscl", arguments: [".", "-list", "/Users", "hint"]) {
+        Source(fact: "accounts.passwordHintCount", executable: "/usr/bin/dscl", arguments: ["-plist", ".", "-readall", "/Users", "RecordName", "hint"]) {
             $0.status == 0 ? Parsers.passwordHintCount($0.stdout) : nil
         },
         Source(fact: "screenlock", executable: "/usr/sbin/sysadminctl", arguments: ["-screenLock", "status"]) {

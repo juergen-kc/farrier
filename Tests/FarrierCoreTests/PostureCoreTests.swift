@@ -38,9 +38,23 @@ struct PostureCoreTests {
         #expect(Parsers.screenLock(ts + "screenLock delay is 300 seconds\n") == .object(["enabled": .bool(true), "delaySeconds": .int(300)]))
         #expect(Parsers.screenLock(ts + "screenLock is off\n") == .object(["enabled": .bool(false)]))
         #expect(Parsers.screenLock("usage: sysadminctl …") == nil)
-        #expect(Parsers.passwordHintCount("") == .int(0))   // only accounts with the attribute are listed
-        #expect(Parsers.passwordHintCount("juergen\n") == .int(0))   // an empty hint
-        #expect(Parsers.passwordHintCount("juergen         my dog's name\nguest  x\n") == .int(2))
+        func users(_ records: String...) -> String {
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0"><array>\(records.joined())</array></plist>
+            """
+        }
+        func user(_ name: String, hint: String? = nil) -> String {
+            let h = hint.map { "<key>dsAttrTypeStandard:AuthenticationHint</key><array><string>\($0)</string></array>" } ?? ""
+            return "<dict><key>dsAttrTypeStandard:RecordName</key><array><string>\(name)</string></array>\(h)</dict>"
+        }
+        #expect(Parsers.passwordHintCount(users(user("_amavisd"), user("juergen"))) == .int(0))
+        #expect(Parsers.passwordHintCount(users(user("juergen", hint: ""), user("guest", hint: " \n"))) == .int(0))   // empty hints
+        #expect(Parsers.passwordHintCount(users(user("juergen", hint: "my dog's name"), user("guest", hint: "x"))) == .int(2))
+        // A hint with a line break is still one account's hint.
+        #expect(Parsers.passwordHintCount(users(user("juergen", hint: "\nsecret"), user("root"))) == .int(1))
+        #expect(Parsers.passwordHintCount(users(user("juergen", hint: "DS Error\nsecret"))) == .int(1))
+        #expect(Parsers.passwordHintCount("") == nil)
         #expect(Parsers.passwordHintCount("DS Error: -14009 (eDSUnknownNodeName)\n") == nil)
     }
 

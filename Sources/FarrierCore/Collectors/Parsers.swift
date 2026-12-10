@@ -190,14 +190,21 @@ public enum Parsers {
         return .bool(!trimmed.contains("DisabledUser"))
     }
 
-    /// `dscl . -list /Users hint` (exit 0) → how many local accounts have a password hint. It lists only the accounts
-    /// that have the attribute, a record name followed by the hint, so no output means none. Only the count is kept: a
-    /// hint often gives the password away.
+    /// `dscl -plist . -readall /Users RecordName hint` (exit 0) → how many local accounts have a password hint. One
+    /// record per account, with the hint's key only where it is set. Read as a plist, not line by line, so a hint that
+    /// holds a line break still counts once, for its own account. Only the count is kept: a hint often gives the
+    /// password away.
     public static func passwordHintCount(_ text: String) -> FactValue? {
-        let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        guard !lines.contains(where: { $0.hasPrefix("DS Error") || $0.hasPrefix("<dscl_cmd>") }) else { return nil }
-        // A name alone is an empty hint.
-        return .int(lines.filter { $0.split(whereSeparator: { $0 == " " || $0 == "\t" }).count > 1 }.count)
+        guard let start = text.range(of: "<?xml") ?? text.range(of: "<plist"),
+              let records = try? PropertyListDecoder().decode([[String: [String]]].self, from: Data(text[start.lowerBound...].utf8))
+        else { return nil }
+        // Every key but the record name is the hint, whatever dscl calls it. An empty one is no hint.
+        let withHint = records.filter { record in
+            record.contains { key, values in
+                !key.hasSuffix("RecordName") && values.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            }
+        }
+        return .int(withHint.count)
     }
 
     /// `sysadminctl -screenLock status` (it logs to stderr, with a timestamp prefix) → `{ enabled, delaySeconds }`:

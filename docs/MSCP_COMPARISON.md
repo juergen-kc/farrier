@@ -55,7 +55,7 @@ check reads only `EnableStealthMode`. Farrier checks the firewall separately.
 | airplay-receiver-off | system_settings_airplay_receiver_disable | managed `allowAirPlayIncomingRequests` false | nothing listens on TCP 7000 | Same setting; state vs. profile |
 | web-server-off | os_httpd_disable | Apache (`org.apache.httpd`) not enabled or loaded | nothing listens on TCP 80 | Farrier also fails for any other server on port 80 (bound beyond loopback); mSCP only looks at Apache |
 | nfs-server-off | os_nfsd_disable | `nfsd status` disabled and no `nfsd` process | nothing listens on TCP 2049 | Usually; mSCP also fails for an `nfsd` that runs without listening |
-| account-password-hints | os_password_hint_remove | `dscl . -list /Users hint` lists no hint | the same listing, counted (hints aren't kept) | Yes |
+| account-password-hints | os_password_hint_remove | `dscl . -list /Users hint` lists no hint | the same attribute, read per account from `dscl -plist . -readall`, counted (hints aren't kept) | Yes |
 | guest-folder-removed | os_guest_folder_removed | no `/Users` entry containing "Guest" | `/Users/Guest` doesn't exist | Yes for the Guest account's folder; mSCP also fails for any other name containing "Guest" |
 
 Checks with no mSCP counterpart: `unsigned-launch-items`, `scripted-launch-items`, and `update-check`. mSCP dropped
@@ -82,7 +82,7 @@ its guidance says to keep it if it's used.
 
 ## CIS Level 1 rules Farrier doesn't cover
 
-mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 28 of them. Of the other 72, these could be checked on any
+mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 27 of them. Of the other 73, these could be checked on any
 Mac, managed or not, and are candidates for new checks. The fact needed is in brackets.
 
 - 2.13.2: guest access to shared SMB folders off. [`sharing -l`]
