@@ -98,28 +98,29 @@ struct DebugToolsTests {
         FileManager.default.createFile(atPath: "\(dir)/analytics.ips", contents: ips(["bug_type": "211", "name": "Analytics"], body: [:]))
         FileManager.default.createFile(atPath: "\(dir)/notes.txt", contents: Data("x".utf8))
 
-        let list = CrashReports.list(home: home.root, since: Date(timeIntervalSince1970: 0))
+        #expect(CrashReports.folders(home: "/h") == ["/h/Library/Logs/DiagnosticReports", CrashReports.systemFolder])
+        let list = CrashReports.list(home: home.root, system: nil, since: Date(timeIntervalSince1970: 0))
         #expect(Set(list.reports.map(\.kind)) == ["crash", "panic"])
-        #expect(CrashReports.list(home: home.root, since: Date(timeIntervalSince1970: 0), includeOther: true).reports.count == 3)
-        #expect(CrashReports.list(home: home.root, since: Date(timeIntervalSince1970: 0), process: "editor").reports.map(\.process) == ["Editor"])
-        #expect(CrashReports.list(home: home.root, since: Date().addingTimeInterval(3_600)).reports.isEmpty)
+        #expect(CrashReports.list(home: home.root, system: nil, since: Date(timeIntervalSince1970: 0), includeOther: true).reports.count == 3)
+        #expect(CrashReports.list(home: home.root, system: nil, since: Date(timeIntervalSince1970: 0), process: "editor").reports.map(\.process) == ["Editor"])
+        #expect(CrashReports.list(home: home.root, system: nil, since: Date().addingTimeInterval(3_600)).reports.isEmpty)
         // The report's own time counts, not the file's (macOS can touch old reports): an old report, a new file.
         FileManager.default.createFile(atPath: "\(dir)/Old-2026-01-01.ips", contents: ips(
             ["app_name": "Old", "app_version": "", "timestamp": "2026-01-01 10:00:00.00 -0800", "bug_type": "309"], body: [:]))
-        let recent = CrashReports.list(home: home.root, since: CrashReports.reportDate("2026-11-01 00:00:00.00 -0800")!)
+        let recent = CrashReports.list(home: home.root, system: nil, since: CrashReports.reportDate("2026-11-01 00:00:00.00 -0800")!)
         #expect(!recent.reports.contains { $0.process == "Old" })
-        let everything = CrashReports.list(home: home.root, since: Date(timeIntervalSince1970: 0)).reports
+        let everything = CrashReports.list(home: home.root, system: nil, since: Date(timeIntervalSince1970: 0)).reports
         #expect(everything.first?.process == "Editor" && everything.last?.process == "Old")   // newest first, by report time
         #expect(everything.last?.version == nil)
 
-        let d = try CrashReports.detail(home: home.root, name: "Editor-2026-11-25-070000.ips")
+        let d = try CrashReports.detail(home: home.root, system: nil, name: "Editor-2026-11-25-070000.ips")
         #expect(d.exceptionType == "EXC_BAD_ACCESS" && d.signal == "SIGSEGV" && d.termination == "Segmentation fault: 11")
         #expect(d.crashedThread == 1 && d.frames == [CrashFrame(image: "Editor", symbol: "Editor.save()"), CrashFrame(image: "dyld", symbol: "start")])
         #expect(d.appSpecific == ["assertion failed: buffer != NULL"] && d.osVersion == "macOS 27.2.1 (27C100)")
-        #expect(try CrashReports.detail(home: home.root, name: "Kernel-2026-11-24.panic.ips").panic?.contains("watchdog") == true)
+        #expect(try CrashReports.detail(home: home.root, system: nil, name: "Kernel-2026-11-24.panic.ips").panic?.contains("watchdog") == true)
         // Only file names from the report folders: no paths, no other files.
         for bad in ["../../../etc/passwd", "/etc/hosts", "notes.txt", ".hidden.ips", "missing.ips"] {
-            #expect(throws: PlanError.self) { try CrashReports.detail(home: home.root, name: bad) }
+            #expect(throws: PlanError.self) { try CrashReports.detail(home: home.root, system: nil, name: bad) }
         }
     }
 
@@ -140,6 +141,7 @@ struct DebugToolsTests {
             "/usr/bin/pmset -g assertions": CommandResult(status: 0, stdout: assertions),
         ])
         ctx.crashHome = home.root
+        ctx.crashSystemFolder = nil   // only this test's reports, not the Mac's
 
         let logs = try ToolCatalog.call("log_query", arguments: ["subsystem": .string("com.apple.powermanagement")], context: ctx)
         #expect(logs.isError != true)
