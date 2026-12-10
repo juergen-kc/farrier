@@ -5,10 +5,11 @@ schemas and file formats. Each section below is the text of its GitHub release.
 
 ## Unreleased
 
-- Posture: four new checks from mSCP's CIS Level 1 rules, so `posture.core` has 29 (26 mapped to mSCP):
-  no web server on port 80 (CIS 4.2), the NFS server off (4.3), no user account with a password hint (2.12.1), and
-  no leftover `/Users/Guest` folder (5.9). Two new facts: `accounts.passwordHintCount` (only the number of accounts
-  with a hint, never the hint) and `accounts.guestHomeFolder`.
+- Posture: five new checks from mSCP's CIS Level 1 rules, so `posture.core` has 30 (27 mapped to mSCP):
+  no web server on port 80 (CIS 4.2), the NFS server off (4.3), no user account with a password hint (2.12.1),
+  no leftover `/Users/Guest` folder (5.9), and SMB guest access off (2.13.2). Three new facts:
+  `accounts.passwordHintCount` (only the number of accounts with a hint, never the hint), `accounts.guestHomeFolder`
+  and `smb.guestAccess`.
 - Docs: `docs/MSCP_COMPARISON.md` compares each posture check with its mSCP rule.
 
 ## 0.4.6

@@ -32,6 +32,7 @@ Rules of the road:
 | `accounts.passwordHintCount` | `/usr/bin/dscl -plist . -readall /Users RecordName hint` | how many local accounts have a password hint; the hints and names aren't kept |
 | `accounts.guestHomeFolder` | whether `/Users/Guest` exists | `true`, `false`; left out (`unavailable`) when `/Users` doesn't exist |
 | `screenlock` | `/usr/sbin/sysadminctl -screenLock status` (the current user) | `{ enabled, delaySeconds }`; `delaySeconds` 0 for "immediate" |
+| `smb.guestAccess` | `/usr/sbin/sysadminctl -smbGuestAccess status` | `true` if guests may open SMB shares, also while File Sharing is off |
 | `loginwindow.prefs` | `/Library/Preferences/com.apple.loginwindow.plist`, overridden by the managed preferences | `{ autoLogin, GuestEnabled, RetriesUntilHint, SHOWFULLNAME }`; `autoLogin` says whether `autoLoginUser` is set (the name isn't kept); the others only when set |
 | `firewall.stealthMode` | `/usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode` | `on`, `off` |
 | `network.listeningTCP` | `/usr/sbin/netstat -anp tcp`. Unprivileged this works up to macOS 26; on macOS 27 a third-party process sees only its own sockets (netstat prints nothing, reported as `unavailable`), so the helper also collects it as root and its value wins | sorted TCP ports listening on a non-loopback address, e.g. `[22, 5900]` |

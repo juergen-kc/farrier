@@ -218,6 +218,16 @@ public enum Parsers {
         return nil
     }
 
+    /// `sysadminctl -smbGuestAccess status` (stderr, with a timestamp prefix) → whether guests may open SMB shares.
+    /// This is its own setting: it stays on while File Sharing is off and applies once sharing is turned on.
+    public static func smbGuestAccess(_ text: String) -> FactValue? {
+        switch firstMatch(#"SMB guest access (enabled|disabled)"#, in: text) {
+        case "enabled": return .bool(true)
+        case "disabled": return .bool(false)
+        default: return nil
+        }
+    }
+
     /// `systemextensionsctl list` → `[{ category, teamID, bundleID, version, name, state, enabled, active }]`.
     /// Strict: the "N extension(s)" count must match the rows read, or the output isn't trusted (nil).
     public static func systemExtensions(_ text: String) -> FactValue? {

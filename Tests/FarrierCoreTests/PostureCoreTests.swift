@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 29 checks")
+@Suite("posture.core: the 30 checks")
 struct PostureCoreTests {
-    @Test func packHas29ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas30ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 29)
-        #expect(Set(rules.map(\.id)).count == 29)
+        #expect(rules.count == 30)
+        #expect(Set(rules.map(\.id)).count == 30)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 26)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 27)
     }
 
     @Test func parsers() {
@@ -38,6 +38,9 @@ struct PostureCoreTests {
         #expect(Parsers.screenLock(ts + "screenLock delay is 300 seconds\n") == .object(["enabled": .bool(true), "delaySeconds": .int(300)]))
         #expect(Parsers.screenLock(ts + "screenLock is off\n") == .object(["enabled": .bool(false)]))
         #expect(Parsers.screenLock("usage: sysadminctl …") == nil)
+        #expect(Parsers.smbGuestAccess(ts + "SMB guest access disabled.\n") == .bool(false))
+        #expect(Parsers.smbGuestAccess(ts + "SMB guest access enabled.\n") == .bool(true))
+        #expect(Parsers.smbGuestAccess("usage: sysadminctl …") == nil)
         func users(_ records: String...) -> String {
             """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -68,6 +71,9 @@ struct PostureCoreTests {
         #expect(try status("posture.core.account-password-hints", [:]) == .unknown)
         #expect(try status("posture.core.guest-folder-removed", ["accounts.guestHomeFolder": .bool(false)]) == .pass)
         #expect(try status("posture.core.guest-folder-removed", ["accounts.guestHomeFolder": .bool(true)]) == .fail)
+        #expect(try status("posture.core.smb-guest-access-off", ["smb.guestAccess": .bool(false)]) == .pass)
+        #expect(try status("posture.core.smb-guest-access-off", ["smb.guestAccess": .bool(true)]) == .fail)
+        #expect(try status("posture.core.smb-guest-access-off", [:]) == .unknown)
     }
 
     @Test func guestHomeFolderIsOnlyWhetherItExists() {
