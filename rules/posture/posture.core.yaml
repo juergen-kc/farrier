@@ -533,3 +533,36 @@ rules:
       mscp: system_settings_guest_access_smb_disable
       cis: "2.13.2"
       nist800-53r5: "AC-2(9), AC-2"
+
+  - id: posture.core.internet-sharing-off
+    title: Internet Sharing is off
+    kind: check
+    severity: medium
+    collect: { fact: sharing.internet }
+    expect: { equals: false }
+    remediation:
+      automatic: false
+      guidance: >
+        Internet Sharing turns the Mac into a router: other devices reach the network through it, past the network's
+        own controls. If nothing needs it, turn it off in System Settings → General → Sharing → Internet Sharing.
+    mappings:
+      mscp: system_settings_internet_sharing_disable
+      cis: "2.3.3.7"
+      nist800-53r5: "AC-4, AC-20"
+
+  - id: posture.core.bluetooth-sharing-off
+    title: Bluetooth Sharing is off
+    kind: check
+    severity: low
+    collect: { fact: sharing.bluetooth }
+    expect: { equals: false }
+    remediation:
+      automatic: false
+      guidance: >
+        Bluetooth Sharing lets nearby devices send files to this Mac and browse its folders. It is a setting of each
+        user; this check reads the current user's. Turn it off in System Settings → General → Sharing → Bluetooth
+        Sharing.
+    mappings:
+      mscp: system_settings_bluetooth_sharing_disable
+      cis: "2.3.3.10"
+      nist800-53r5: "AC-3, AC-18(4), CM-7, CM-7(1)"

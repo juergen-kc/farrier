@@ -140,12 +140,12 @@ Done:
       privacy grants pointing to Full Disk Access). Still open: login items and background tasks (helper,
       `sfltool dumpbtm`)
 
-- [x] `posture.core`: 30 checks (27 with mSCP mappings). Added: update check, download, macOS and App Store updates;
+- [x] `posture.core`: 32 checks (29 with mSCP mappings). Added: update check, download, macOS and App Store updates;
       the sealed system volume; the root account; guest account, automatic login, password hints; screen lock within
       5 seconds; File Sharing, Remote Apple Events, Printer Sharing, AirPlay Receiver; web server and NFS server off;
-      no account password hints; no leftover Guest home folder; SMB guest access off. New T0 facts: `sip.authenticatedRoot`,
+      no account password hints; no leftover Guest home folder; SMB guest access, Internet Sharing and Bluetooth Sharing off. New T0 facts: `sip.authenticatedRoot`,
       `accounts.rootEnabled`, `screenlock`, `loginwindow.prefs`, `accounts.passwordHintCount`,
-      `accounts.guestHomeFolder`, `smb.guestAccess`. **Validated** on a GitHub
+      `accounts.guestHomeFolder`, `smb.guestAccess`, `sharing.internet`, `sharing.bluetooth`. **Validated** on a GitHub
       macOS runner and the macOS 27.2.1 VM: all four facts collected; on the VM 15 pass, 7 fail (FileVault, the
       Parallels jobs, screen lock at 300 s, stealth mode, the three remote-access services) and 3 are unknown
       because macOS leaves those settings unset by default.

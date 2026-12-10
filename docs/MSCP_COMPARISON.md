@@ -58,6 +58,8 @@ check reads only `EnableStealthMode`. Farrier checks the firewall separately.
 | account-password-hints | os_password_hint_remove | `dscl . -list /Users hint` lists no hint | the same attribute, read per account from `dscl -plist . -readall`, counted (hints aren't kept) | Yes |
 | guest-folder-removed | os_guest_folder_removed | no `/Users` entry containing "Guest" | `/Users/Guest` doesn't exist | Yes for the Guest account's folder; mSCP also fails for any other name containing "Guest" |
 | smb-guest-access-off | system_settings_guest_access_smb_disable | `sysadminctl -smbGuestAccess status` says disabled | the same command | Yes |
+| internet-sharing-off | system_settings_internet_sharing_disable | MCX `forceInternetSharingOff` is true | `NAT.Enabled` in `com.apple.nat.plist`, off when the MCX key forces it | No: mSCP checks only the managed key and fails an unmanaged Mac whatever its state |
+| bluetooth-sharing-off | system_settings_bluetooth_sharing_disable | `defaults -currentHost read com.apple.Bluetooth PrefKeyServicesEnabled` is 0 | the same, for the user running Farrier; a missing key counts as off | Mostly; mSCP fails a missing key |
 
 Checks with no mSCP counterpart: `unsigned-launch-items`, `scripted-launch-items`, and `update-check`. mSCP dropped
 the automatic update check for macOS 26.
@@ -83,10 +85,9 @@ its guidance says to keep it if it's used.
 
 ## CIS Level 1 rules Farrier doesn't cover
 
-mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 29 of them. Of the other 71, these could be checked on any
+mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 31 of them. Of the other 69, these could be checked on any
 Mac, managed or not, and are candidates for new checks. The fact needed is in brackets.
 
-- 2.3.3.7 / 2.3.3.10: Internet Sharing and Bluetooth Sharing off. [`com.apple.nat`, Bluetooth sharing prefs]
 - 2.3.2.2: time synchronisation on. [`systemsetup -getusingnetworktime` needs root; `timed` state]
 - 2.10.2 / 2.10.3: Power Nap and Wake for network access off. [`pmset -g`]
 - 2.11.1: screen saver starts within 15 minutes (CIS; mSCP recommends 20). [`com.apple.screensaver` `idleTime`, per user]

@@ -141,6 +141,11 @@ public struct SystemCollectors: Sendable {
         Source(fact: "smb.guestAccess", executable: "/usr/sbin/sysadminctl", arguments: ["-smbGuestAccess", "status"]) {
             Parsers.smbGuestAccess($0.combined)
         },
+        // Per user: the current user's setting (the collectors run as the user, not as root).
+        Source(fact: "sharing.bluetooth", executable: "/usr/bin/defaults",
+               arguments: ["-currentHost", "read", "com.apple.Bluetooth", "PrefKeyServicesEnabled"]) {
+            Parsers.bluetoothSharing($0)
+        },
         // Sockets of all users are listed without privileges (no process names, which would need root).
         Source(fact: "network.listeningTCP", executable: "/usr/sbin/netstat", arguments: ["-anp", "tcp"]) {
             Parsers.listeningTCPPorts($0.stdout)
@@ -192,6 +197,7 @@ public struct SystemCollectors: Sendable {
 
         collectSoftwareUpdate(into: &facts, notes: &notes)
         collectLoginWindow(into: &facts, notes: &notes)
+        collectInternetSharing(into: &facts, notes: &notes)
         collectDeclarationTypes(into: &facts, notes: &notes)
         collectManagedPreferences(into: &facts, notes: &notes)
         // The Guest account's home folder, left behind after the account was turned off. Only whether it exists, and
@@ -249,6 +255,32 @@ public struct SystemCollectors: Sendable {
         facts[fact] = .object(o)
         let source = managed == nil && mcx == nil ? Self.loginWindowPlist : "\(Self.loginWindowPlist) + managed"
         notes.append(CollectionNote(fact: fact, status: .collected, source: source, detail: nil))
+    }
+
+    static let systemConfigurationFolder = "/Library/Preferences/SystemConfiguration"
+    static let natPlist = "/Library/Preferences/SystemConfiguration/com.apple.nat.plist"
+
+    /// `sharing.internet`: whether Internet Sharing is on. A managed `forceInternetSharingOff` wins; no nat plist (in an
+    /// existing SystemConfiguration folder) means it was never turned on. A plist that can't be read makes it unknown.
+    func collectInternetSharing(into facts: inout [String: FactValue], notes: inout [CollectionNote]) {
+        let fact = "sharing.internet"
+        let (nat, natProblem) = loadPlist(Self.natPlist)
+        let (mcx, mcxProblem) = loadPlist(Self.mcxManagedPlist)
+        if let problem = mcxProblem ?? natProblem {
+            notes.append(CollectionNote(fact: fact, status: .failed, source: Self.natPlist, detail: problem))
+            return
+        }
+        // No plist is "never turned on" only where its folder exists; elsewhere it would be a guess.
+        if nat == nil, mcx?["forceInternetSharingOff"] != .bool(true), !fileExists(Self.systemConfigurationFolder) {
+            notes.append(CollectionNote(fact: fact, status: .unavailable, source: Self.natPlist, detail: "not found"))
+            return
+        }
+        guard let value = Parsers.internetSharing(nat: nat, mcx: mcx) else {
+            notes.append(CollectionNote(fact: fact, status: .unparsed, source: Self.natPlist, detail: "NAT.Enabled is not a number"))
+            return
+        }
+        facts[fact] = value
+        notes.append(CollectionNote(fact: fact, status: .collected, source: Self.natPlist, detail: nil))
     }
 
     /// `mdm.managedPreferences` alone, parsed (the helper checks it before changing a setting). Nil if unreadable.

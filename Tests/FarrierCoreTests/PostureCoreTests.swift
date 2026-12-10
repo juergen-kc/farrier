@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 30 checks")
+@Suite("posture.core: the 32 checks")
 struct PostureCoreTests {
-    @Test func packHas30ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas32ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 30)
-        #expect(Set(rules.map(\.id)).count == 30)
+        #expect(rules.count == 32)
+        #expect(Set(rules.map(\.id)).count == 32)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 27)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 29)
     }
 
     @Test func parsers() {
@@ -41,6 +41,12 @@ struct PostureCoreTests {
         #expect(Parsers.smbGuestAccess(ts + "SMB guest access disabled.\n") == .bool(false))
         #expect(Parsers.smbGuestAccess(ts + "SMB guest access enabled.\n") == .bool(true))
         #expect(Parsers.smbGuestAccess("usage: sysadminctl …") == nil)
+        #expect(Parsers.bluetoothSharing(CommandResult(status: 0, stdout: "1\n")) == .bool(true))
+        #expect(Parsers.bluetoothSharing(CommandResult(status: 0, stdout: "0\n")) == .bool(false))
+        #expect(Parsers.bluetoothSharing(CommandResult(status: 1, stdout: "", stderr: "Domain 'com.apple.Bluetooth' not found.\n")) == .bool(false))
+        #expect(Parsers.bluetoothSharing(CommandResult(status: 1, stdout: "", stderr:
+            "The domain/default pair of (com.apple.Bluetooth, PrefKeyServicesEnabled) does not exist\n")) == .bool(false))
+        #expect(Parsers.bluetoothSharing(CommandResult(status: 1, stdout: "", stderr: "Could not open prefs\n")) == nil)
         func users(_ records: String...) -> String {
             """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -74,6 +80,31 @@ struct PostureCoreTests {
         #expect(try status("posture.core.smb-guest-access-off", ["smb.guestAccess": .bool(false)]) == .pass)
         #expect(try status("posture.core.smb-guest-access-off", ["smb.guestAccess": .bool(true)]) == .fail)
         #expect(try status("posture.core.smb-guest-access-off", [:]) == .unknown)
+        #expect(try status("posture.core.internet-sharing-off", ["sharing.internet": .bool(false)]) == .pass)
+        #expect(try status("posture.core.internet-sharing-off", ["sharing.internet": .bool(true)]) == .fail)
+        #expect(try status("posture.core.bluetooth-sharing-off", ["sharing.bluetooth": .bool(false)]) == .pass)
+        #expect(try status("posture.core.bluetooth-sharing-off", ["sharing.bluetooth": .bool(true)]) == .fail)
+    }
+
+    @Test func internetSharingFromTheNatPlist() {
+        func collect(_ files: [String: Data]) -> FactValue? {
+            SystemCollectors(runner: RecordedRunner([:]), readFile: { files[$0] },
+                             fileExists: { files[$0] != nil || $0 == "/Library/Preferences/SystemConfiguration" })
+                .collect().facts["sharing.internet"]
+        }
+        let nat = "/Library/Preferences/SystemConfiguration/com.apple.nat.plist"
+        let mcx = "/Library/Managed Preferences/com.apple.MCX.plist"
+        // Never set up: no plist, off.
+        #expect(collect([:]) == .bool(false))
+        #expect(collect([nat: plist(["NAT": ["Enabled": 1]])]) == .bool(true))
+        #expect(collect([nat: plist(["NAT": ["Enabled": 0]])]) == .bool(false))
+        // The managed control wins.
+        #expect(collect([nat: plist(["NAT": ["Enabled": 1]]), mcx: plist(["forceInternetSharingOff": true])]) == .bool(false))
+        // No SystemConfiguration folder at all: unknown, not "off".
+        #expect(SystemCollectors(runner: RecordedRunner([:]), readFile: { _ in nil }, fileExists: { _ in false })
+            .collect().facts["sharing.internet"] == nil)
+        // A plist that can't be parsed: unknown.
+        #expect(collect([nat: Data("garbage".utf8)]) == nil)
     }
 
     @Test func guestHomeFolderIsOnlyWhetherItExists() {

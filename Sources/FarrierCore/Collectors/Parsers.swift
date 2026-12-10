@@ -228,6 +228,34 @@ public enum Parsers {
         }
     }
 
+    /// `defaults -currentHost read com.apple.Bluetooth PrefKeyServicesEnabled` → whether Bluetooth Sharing is on for
+    /// the current user. A missing key or domain is the default, off; any other output is unknown.
+    public static func bluetoothSharing(_ result: CommandResult) -> FactValue? {
+        let text = result.combined.trimmingCharacters(in: .whitespacesAndNewlines)
+        if result.status == 0 {
+            switch text {
+            case "1": return .bool(true)
+            case "0": return .bool(false)
+            default: return nil
+            }
+        }
+        if text.contains("does not exist") || text.contains("not found") { return .bool(false) }
+        return nil
+    }
+
+    /// Internet Sharing from `/Library/Preferences/SystemConfiguration/com.apple.nat.plist` (`NAT.Enabled`) and the
+    /// managed MCX `forceInternetSharingOff`, which wins. No plist (nil) means it was never turned on.
+    public static func internetSharing(nat: [String: FactValue]?, mcx: [String: FactValue]?) -> FactValue? {
+        if mcx?["forceInternetSharingOff"] == .bool(true) { return .bool(false) }
+        guard let nat else { return .bool(false) }
+        switch nat["NAT"]?.object?["Enabled"] {
+        case .int(let n)?: return .bool(n != 0)
+        case .bool(let b)?: return .bool(b)
+        case nil: return .bool(false)
+        default: return nil
+        }
+    }
+
     /// `systemextensionsctl list` → `[{ category, teamID, bundleID, version, name, state, enabled, active }]`.
     /// Strict: the "N extension(s)" count must match the rows read, or the output isn't trusted (nil).
     public static func systemExtensions(_ text: String) -> FactValue? {
