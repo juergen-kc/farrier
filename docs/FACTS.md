@@ -31,6 +31,7 @@ Rules of the road:
 | `accounts.rootEnabled` | `/usr/bin/dscl . -read /Users/root AuthenticationAuthority` | `true` if the root account has an authentication authority that isn't disabled; `false` without one |
 | `accounts.passwordHintCount` | `/usr/bin/dscl -plist . -readall /Users RecordName hint` | how many local accounts have a password hint; the hints and names aren't kept |
 | `accounts.guestHomeFolder` | whether `/Users/Guest` exists | `true`, `false`; left out (`unavailable`) when `/Users` doesn't exist |
+| `accounts.openHomeFolderCount` | `/usr/bin/find /Users -mindepth 1 -maxdepth 1 -type d ! ( -perm 700 -o -perm 711 )` | how many folders in /Users other users can open, not counting Shared and Guest; the names aren't kept |
 | `screenlock` | `/usr/sbin/sysadminctl -screenLock status` (the current user) | `{ enabled, delaySeconds }`; `delaySeconds` 0 for "immediate" |
 | `smb.guestAccess` | `/usr/sbin/sysadminctl -smbGuestAccess status` | `true` if guests may open SMB shares, also while File Sharing is off |
 | `sharing.internet` | `/Library/Preferences/SystemConfiguration/com.apple.nat.plist` (`NAT.Enabled`); a managed MCX `forceInternetSharingOff` wins | `true`, `false`; no plist is `false` (never turned on), unless the folder itself is missing (`unavailable`) |
