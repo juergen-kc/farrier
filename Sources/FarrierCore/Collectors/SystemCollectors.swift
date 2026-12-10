@@ -141,6 +141,9 @@ public struct SystemCollectors: Sendable {
         Source(fact: "smb.guestAccess", executable: "/usr/sbin/sysadminctl", arguments: ["-smbGuestAccess", "status"]) {
             Parsers.smbGuestAccess($0.combined)
         },
+        Source(fact: "power.settings", executable: "/usr/bin/pmset", arguments: ["-g", "custom"]) {
+            $0.status == 0 ? Parsers.powerSettings($0.stdout) : nil
+        },
         // Per user: the current user's setting (the collectors run as the user, not as root).
         Source(fact: "sharing.bluetooth", executable: "/usr/bin/defaults",
                arguments: ["-currentHost", "read", "com.apple.Bluetooth", "PrefKeyServicesEnabled"]) {

@@ -35,6 +35,7 @@ Rules of the road:
 | `smb.guestAccess` | `/usr/sbin/sysadminctl -smbGuestAccess status` | `true` if guests may open SMB shares, also while File Sharing is off |
 | `sharing.internet` | `/Library/Preferences/SystemConfiguration/com.apple.nat.plist` (`NAT.Enabled`); a managed MCX `forceInternetSharingOff` wins | `true`, `false`; no plist is `false` (never turned on), unless the folder itself is missing (`unavailable`) |
 | `sharing.bluetooth` | `/usr/bin/defaults -currentHost read com.apple.Bluetooth PrefKeyServicesEnabled` (the current user) | `true`, `false`; a missing key is `false`, the default |
+| `power.settings` | `/usr/bin/pmset -g custom` | `{ powernap, womp }`, each `true` if on for any power source; a setting no source lists is left out |
 | `loginwindow.prefs` | `/Library/Preferences/com.apple.loginwindow.plist`, overridden by the managed preferences | `{ autoLogin, GuestEnabled, RetriesUntilHint, SHOWFULLNAME }`; `autoLogin` says whether `autoLoginUser` is set (the name isn't kept); the others only when set |
 | `firewall.stealthMode` | `/usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode` | `on`, `off` |
 | `network.listeningTCP` | `/usr/sbin/netstat -anp tcp`. Unprivileged this works up to macOS 26; on macOS 27 a third-party process sees only its own sockets (netstat prints nothing, reported as `unavailable`), so the helper also collects it as root and its value wins | sorted TCP ports listening on a non-loopback address, e.g. `[22, 5900]` |

@@ -566,3 +566,34 @@ rules:
       mscp: system_settings_bluetooth_sharing_disable
       cis: "2.3.3.10"
       nist800-53r5: "AC-3, AC-18(4), CM-7, CM-7(1)"
+
+  - id: posture.core.power-nap-off
+    title: Power Nap is off
+    kind: check
+    severity: low
+    collect: { fact: power.settings }
+    expect: { path: powernap, equals: false, default: false }   # not listed by pmset: not supported, so off
+    remediation:
+      automatic: false
+      guidance: >
+        Power Nap wakes the Mac while it sleeps to fetch mail, sync and back up, so it runs and connects to the
+        network without anyone at it. Turn it off for every power source with `sudo pmset -a powernap 0`.
+    mappings:
+      mscp: os_power_nap_disable
+      cis: "2.10.2"
+      nist800-53r5: "CM-7, CM-7(1)"
+
+  - id: posture.core.wake-for-network-off
+    title: Wake for network access is off
+    kind: check
+    severity: low
+    collect: { fact: power.settings }
+    expect: { path: womp, equals: false, default: false }   # not listed by pmset: not supported, so off
+    remediation:
+      automatic: false
+      guidance: >
+        Wake for network access lets other computers wake this Mac from sleep over the network. If nothing needs to
+        reach it while it sleeps, turn it off for every power source with `sudo pmset -a womp 0`.
+    mappings:
+      mscp: system_settings_wake_network_access_disable
+      cis: "2.10.3"

@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 32 checks")
+@Suite("posture.core: the 34 checks")
 struct PostureCoreTests {
-    @Test func packHas32ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas34ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 32)
-        #expect(Set(rules.map(\.id)).count == 32)
+        #expect(rules.count == 34)
+        #expect(Set(rules.map(\.id)).count == 34)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 29)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 31)
     }
 
     @Test func parsers() {
@@ -47,6 +47,20 @@ struct PostureCoreTests {
         #expect(Parsers.bluetoothSharing(CommandResult(status: 1, stdout: "", stderr:
             "The domain/default pair of (com.apple.Bluetooth, PrefKeyServicesEnabled) does not exist\n")) == .bool(false))
         #expect(Parsers.bluetoothSharing(CommandResult(status: 1, stdout: "", stderr: "Could not open prefs\n")) == nil)
+        let pmset = """
+        Battery Power:
+         Sleep On Power Button 1
+         powernap             0
+         womp                 0
+        AC Power:
+         Sleep On Power Button 1
+         powernap             1
+         womp                 0
+        """
+        #expect(Parsers.powerSettings(pmset) == .object(["powernap": .bool(true), "womp": .bool(false)]))
+        // A desktop that lists no womp: left out, so the rule's default (off) applies.
+        #expect(Parsers.powerSettings("AC Power:\n powernap             0\n") == .object(["powernap": .bool(false)]))
+        #expect(Parsers.powerSettings("") == nil)
         func users(_ records: String...) -> String {
             """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -84,6 +98,11 @@ struct PostureCoreTests {
         #expect(try status("posture.core.internet-sharing-off", ["sharing.internet": .bool(true)]) == .fail)
         #expect(try status("posture.core.bluetooth-sharing-off", ["sharing.bluetooth": .bool(false)]) == .pass)
         #expect(try status("posture.core.bluetooth-sharing-off", ["sharing.bluetooth": .bool(true)]) == .fail)
+        #expect(try status("posture.core.power-nap-off", ["power.settings": .object(["powernap": .bool(false)])]) == .pass)
+        #expect(try status("posture.core.power-nap-off", ["power.settings": .object(["powernap": .bool(true)])]) == .fail)
+        #expect(try status("posture.core.wake-for-network-off", ["power.settings": .object([:])]) == .pass)
+        #expect(try status("posture.core.wake-for-network-off", ["power.settings": .object(["womp": .bool(true)])]) == .fail)
+        #expect(try status("posture.core.wake-for-network-off", [:]) == .unknown)
     }
 
     @Test func internetSharingFromTheNatPlist() {
