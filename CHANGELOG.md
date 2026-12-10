@@ -3,6 +3,13 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
+## Unreleased
+
+- Posture: two new checks, so `posture.core` has 36 (33 mapped to mSCP): extra APFS volumes on internal disks
+  (CIS 5.3.1) and APFS volumes on external disks (5.3.2) are encrypted. The new fact `disks.unencryptedVolumes` lists
+  the unencrypted user volumes; system volumes, the startup volume (the FileVault check covers it) and disk images
+  such as Xcode simulator runtimes are left out.
+
 ## 0.5.0
 
 - Upgrading: `farrier posture` can report new failures on a Mac that passed before, most often Power Nap, which
