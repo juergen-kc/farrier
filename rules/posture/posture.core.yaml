@@ -516,3 +516,20 @@ rules:
     mappings:
       mscp: os_guest_folder_removed
       cis: "5.9"
+
+  - id: posture.core.smb-guest-access-off
+    title: Guests can't open shared folders over SMB
+    kind: check
+    severity: medium
+    collect: { fact: smb.guestAccess }
+    expect: { equals: false }
+    remediation:
+      automatic: false
+      guidance: >
+        With guest access on, anyone on the network can open shared folders without an account as soon as File
+        Sharing is on. The setting stays on while sharing is off, so it fails either way. Turn it off with
+        `sudo sysadminctl -smbGuestAccess off`.
+    mappings:
+      mscp: system_settings_guest_access_smb_disable
+      cis: "2.13.2"
+      nist800-53r5: "AC-2(9), AC-2"

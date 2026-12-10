@@ -138,6 +138,9 @@ public struct SystemCollectors: Sendable {
         Source(fact: "screenlock", executable: "/usr/sbin/sysadminctl", arguments: ["-screenLock", "status"]) {
             Parsers.screenLock($0.combined)
         },
+        Source(fact: "smb.guestAccess", executable: "/usr/sbin/sysadminctl", arguments: ["-smbGuestAccess", "status"]) {
+            Parsers.smbGuestAccess($0.combined)
+        },
         // Sockets of all users are listed without privileges (no process names, which would need root).
         Source(fact: "network.listeningTCP", executable: "/usr/sbin/netstat", arguments: ["-anp", "tcp"]) {
             Parsers.listeningTCPPorts($0.stdout)

@@ -57,6 +57,7 @@ check reads only `EnableStealthMode`. Farrier checks the firewall separately.
 | nfs-server-off | os_nfsd_disable | `nfsd status` disabled and no `nfsd` process | nothing listens on TCP 2049 | Usually; mSCP also fails for an `nfsd` that runs without listening |
 | account-password-hints | os_password_hint_remove | `dscl . -list /Users hint` lists no hint | the same attribute, read per account from `dscl -plist . -readall`, counted (hints aren't kept) | Yes |
 | guest-folder-removed | os_guest_folder_removed | no `/Users` entry containing "Guest" | `/Users/Guest` doesn't exist | Yes for the Guest account's folder; mSCP also fails for any other name containing "Guest" |
+| smb-guest-access-off | system_settings_guest_access_smb_disable | `sysadminctl -smbGuestAccess status` says disabled | the same command | Yes |
 
 Checks with no mSCP counterpart: `unsigned-launch-items`, `scripted-launch-items`, and `update-check`. mSCP dropped
 the automatic update check for macOS 26.
@@ -82,10 +83,9 @@ its guidance says to keep it if it's used.
 
 ## CIS Level 1 rules Farrier doesn't cover
 
-mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 28 of them. Of the other 72, these could be checked on any
+mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 29 of them. Of the other 71, these could be checked on any
 Mac, managed or not, and are candidates for new checks. The fact needed is in brackets.
 
-- 2.13.2: guest access to shared SMB folders off. [`sharing -l`]
 - 2.3.3.7 / 2.3.3.10: Internet Sharing and Bluetooth Sharing off. [`com.apple.nat`, Bluetooth sharing prefs]
 - 2.3.2.2: time synchronisation on. [`systemsetup -getusingnetworktime` needs root; `timed` state]
 - 2.10.2 / 2.10.3: Power Nap and Wake for network access off. [`pmset -g`]
