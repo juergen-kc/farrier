@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 34 checks")
+@Suite("posture.core: the 36 checks")
 struct PostureCoreTests {
-    @Test func packHas34ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas36ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 34)
-        #expect(Set(rules.map(\.id)).count == 34)
+        #expect(rules.count == 36)
+        #expect(Set(rules.map(\.id)).count == 36)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 31)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 33)
     }
 
     @Test func parsers() {
@@ -103,6 +103,13 @@ struct PostureCoreTests {
         #expect(try status("posture.core.wake-for-network-off", ["power.settings": .object([:])]) == .pass)
         #expect(try status("posture.core.wake-for-network-off", ["power.settings": .object(["womp": .bool(true)])]) == .fail)
         #expect(try status("posture.core.wake-for-network-off", [:]) == .unknown)
+        let none: FactValue = .object(["internal": .array([]), "external": .array([])])
+        let usb: FactValue = .object(["internal": .array([]), "external": .array([.string("Backup (disk6s1)")])])
+        #expect(try status("posture.core.internal-volumes-encrypted", ["disks.unencryptedVolumes": none]) == .pass)
+        #expect(try status("posture.core.external-volumes-encrypted", ["disks.unencryptedVolumes": none]) == .pass)
+        #expect(try status("posture.core.internal-volumes-encrypted", ["disks.unencryptedVolumes": usb]) == .pass)
+        #expect(try status("posture.core.external-volumes-encrypted", ["disks.unencryptedVolumes": usb]) == .fail)
+        #expect(try status("posture.core.external-volumes-encrypted", [:]) == .unknown)
     }
 
     @Test func internetSharingFromTheNatPlist() {

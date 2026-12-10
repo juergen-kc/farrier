@@ -212,6 +212,10 @@ public struct SystemCollectors: Sendable {
             notes.append(CollectionNote(fact: "accounts.guestHomeFolder", status: .unavailable, source: "/Users", detail: "not found"))
         }
 
+        let volumes = VolumeEncryptionCollector(runner: runner).collect()
+        if let value = volumes.value { facts[VolumeEncryptionCollector.fact] = value }
+        notes.append(volumes.note)
+
         let launch = LaunchItemsCollector(fileExists: fileExists, readFile: readFile, signatures: signatures).collect()
         if let value = launch.value { facts[LaunchItemsCollector.fact] = value }
         notes.append(launch.note)
