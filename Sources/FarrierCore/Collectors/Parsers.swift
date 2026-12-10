@@ -216,6 +216,14 @@ public enum Parsers {
         return .int(paths.filter { $0 != "/Users/Shared" && $0 != "/Users/Guest" }.count)
     }
 
+    /// `find /Applications -type d -iname *.app -prune -perm -2 -print` → the app bundles anyone may write to, as paths.
+    /// Nil if a line isn't a path under /Applications.
+    public static func worldWritableApps(_ text: String) -> FactValue? {
+        let paths = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard paths.allSatisfy({ $0.hasPrefix("/Applications/") }) else { return nil }
+        return .array(paths.map { .string($0) })
+    }
+
     /// `sysadminctl -screenLock status` (it logs to stderr, with a timestamp prefix) → `{ enabled, delaySeconds }`:
     /// how soon a password is required after sleep or the screen saver starts.
     public static func screenLock(_ text: String) -> FactValue? {

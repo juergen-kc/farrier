@@ -5,13 +5,14 @@ schemas and file formats. Each section below is the text of its GitHub release.
 
 ## Unreleased
 
-- Posture: four new checks, so `posture.core` has 38 (35 mapped to mSCP): extra APFS volumes on internal disks
+- Posture: five new checks, so `posture.core` has 39 (36 mapped to mSCP): extra APFS volumes on internal disks
   (CIS 5.3.1) and APFS volumes on external disks (5.3.2) are encrypted, and home folders are private to their owner,
-  mode 700 or 711 (5.1.1), and the screen saver starts within 15 minutes, not Never (2.11.1). A home folder at 750,
-  as on many Macs, fails. The new fact `disks.unencryptedVolumes` lists
+  mode 700 or 711 (5.1.1), the screen saver starts within 15 minutes, not Never (2.11.1), and no app in /Applications is
+  world-writable (5.1.5). A home folder at 750, as on many Macs, fails. The new fact `disks.unencryptedVolumes` lists
   the unencrypted user volumes; system volumes, the startup volume (the FileVault check covers it) and disk images
   such as Xcode simulator runtimes are left out. `accounts.openHomeFolderCount` counts the home folders others can
-  open, without their names. `screensaver.idleTime` is the current user's screen saver delay, or a profile's.
+  open, without their names. `screensaver.idleTime` is the current user's screen saver delay, or a profile's. `apps.worldWritable` lists the app
+  bundles anyone may write to.
 
 ## 0.5.0
 
