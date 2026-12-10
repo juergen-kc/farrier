@@ -3,8 +3,10 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
-## Unreleased
+## 0.5.0
 
+- Upgrading: `farrier posture` can report new failures on a Mac that passed before, most often Power Nap, which
+  is on by default on many Macs. Each new check's guidance says how to turn the setting off.
 - Posture: nine new checks from mSCP's CIS Level 1 rules, so `posture.core` has 34 (31 mapped to mSCP):
   no web server on port 80 (CIS 4.2), the NFS server off (4.3), no user account with a password hint (2.12.1),
   no leftover `/Users/Guest` folder (5.9), SMB guest access off (2.13.2), Internet Sharing (2.3.3.7) and
