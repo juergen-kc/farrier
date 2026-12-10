@@ -64,6 +64,7 @@ check reads only `EnableStealthMode`. Farrier checks the firewall separately.
 | wake-for-network-off | system_settings_wake_network_access_disable | `womp` summed over `pmset -g custom` is 0 | the same output, off for every power source | Yes |
 | internal-volumes-encrypted | os_internal_apfs_volumes_encrypted | every internal APFS volume but Preboot, Recovery and VM has FileVault on | user volumes only (no role, or a Data volume that isn't the boot one) | Differs while FileVault is off: mSCP then also fails the startup volume (`Macintosh HD` and `Data`, on a macOS 27.2 Mac), which Farrier leaves to `filevault` |
 | external-volumes-encrypted | os_external_apfs_hfs_volumes_encrypted | every APFS and HFS volume that `diskutil list external` shows has FileVault on | APFS user volumes on disks that aren't internal, skipping disk images | No: mSCP counts disk images as external disks and fails them (on a macOS 27.2 Mac with Xcode, both simulator runtimes); Farrier doesn't check HFS volumes |
+| home-folders-private | os_home_folders_secure | no folder in /Users but those whose path contains "Shared" or "Guest" has a mode other than 700 or 711 | the same `find`; only /Users/Shared and /Users/Guest are left out | Yes, but for a home folder whose name contains "Shared" or "Guest", which mSCP skips |
 
 Checks with no mSCP counterpart: `unsigned-launch-items`, `scripted-launch-items`, and `update-check`. mSCP dropped
 the automatic update check for macOS 26.
@@ -89,14 +90,13 @@ its guidance says to keep it if it's used.
 
 ## CIS Level 1 rules Farrier doesn't cover
 
-mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 35 of them. Of the other 65, these could be checked on any
+mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 36 of them. Of the other 64, these could be checked on any
 Mac, managed or not, and are candidates for new checks. The fact needed is in brackets.
 
 - 2.3.2.2: time synchronisation on. [`systemsetup -getusingnetworktime` needs root; `timed` state]
 - 2.11.1: screen saver starts within 15 minutes (CIS; mSCP recommends 20). [`com.apple.screensaver` `idleTime`, per user]
 - 5.1.3: Apple Mobile File Integrity on. [`nvram boot-args`]
 - 5.4 / 5.5 / 5.11: sudo timeout, timestamp type and logging. [`sudo -V` as root: helper fact]
-- 5.1.1: home folders are mode 700 or 711. [`/Users/*` permissions]
 - 5.1.5 / 5.1.6: no world-writable apps in /Applications, no world-writable files in the system folders. [file
   permissions; the system folders need the helper]
 

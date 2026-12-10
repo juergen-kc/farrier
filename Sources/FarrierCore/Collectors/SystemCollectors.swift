@@ -135,6 +135,10 @@ public struct SystemCollectors: Sendable {
         Source(fact: "accounts.passwordHintCount", executable: "/usr/bin/dscl", arguments: ["-plist", ".", "-readall", "/Users", "RecordName", "hint"]) {
             $0.status == 0 ? Parsers.passwordHintCount($0.stdout) : nil
         },
+        Source(fact: "accounts.openHomeFolderCount", executable: "/usr/bin/find",
+               arguments: ["/Users", "-mindepth", "1", "-maxdepth", "1", "-type", "d", "!", "(", "-perm", "700", "-o", "-perm", "711", ")"]) {
+            $0.status == 0 ? Parsers.openHomeFolderCount($0.stdout) : nil
+        },
         Source(fact: "screenlock", executable: "/usr/sbin/sysadminctl", arguments: ["-screenLock", "status"]) {
             Parsers.screenLock($0.combined)
         },

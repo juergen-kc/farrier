@@ -207,6 +207,15 @@ public enum Parsers {
         return .int(withHint.count)
     }
 
+    /// `find /Users -mindepth 1 -maxdepth 1 -type d ! ( -perm 700 -o -perm 711 )` → how many home folders other users
+    /// can open. /Users/Shared and /Users/Guest are meant to be shared and don't count. Only the count is kept: the
+    /// folder names are account names.
+    public static func openHomeFolderCount(_ text: String) -> FactValue? {
+        let paths = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard paths.allSatisfy({ $0.hasPrefix("/Users/") }) else { return nil }
+        return .int(paths.filter { $0 != "/Users/Shared" && $0 != "/Users/Guest" }.count)
+    }
+
     /// `sysadminctl -screenLock status` (it logs to stderr, with a timestamp prefix) → `{ enabled, delaySeconds }`:
     /// how soon a password is required after sleep or the screen saver starts.
     public static func screenLock(_ text: String) -> FactValue? {

@@ -629,3 +629,21 @@ rules:
     mappings:
       mscp: os_external_apfs_hfs_volumes_encrypted
       cis: "5.3.2"
+
+  - id: posture.core.home-folders-private
+    title: Home folders are private to their owner
+    kind: check
+    severity: low
+    collect: { fact: accounts.openHomeFolderCount }
+    expect: { equals: 0 }
+    remediation:
+      automatic: false
+      guidance: >
+        A home folder with mode 750 or 755 (750 is common) lets other users on the Mac list it and open whatever
+        inside isn't protected on its own. CIS asks for 700, or 711 to keep ~/Public reachable.
+        `ls -ld /Users/*/` shows the modes; fix one with `sudo chmod 700 /Users/<name>`. /Users/Shared and
+        /Users/Guest don't count.
+    mappings:
+      mscp: os_home_folders_secure
+      cis: "5.1.1"
+      nist800-53r5: "AC-6"

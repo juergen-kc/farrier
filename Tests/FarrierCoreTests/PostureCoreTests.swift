@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 36 checks")
+@Suite("posture.core: the 37 checks")
 struct PostureCoreTests {
-    @Test func packHas36ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas37ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 36)
-        #expect(Set(rules.map(\.id)).count == 36)
+        #expect(rules.count == 37)
+        #expect(Set(rules.map(\.id)).count == 37)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 33)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 34)
     }
 
     @Test func parsers() {
@@ -41,6 +41,10 @@ struct PostureCoreTests {
         #expect(Parsers.smbGuestAccess(ts + "SMB guest access disabled.\n") == .bool(false))
         #expect(Parsers.smbGuestAccess(ts + "SMB guest access enabled.\n") == .bool(true))
         #expect(Parsers.smbGuestAccess("usage: sysadminctl …") == nil)
+        #expect(Parsers.openHomeFolderCount("/Users/ann\n/Users/Shared\n/Users/Guest\n/Users/bob\n") == .int(2))
+        #expect(Parsers.openHomeFolderCount("/Users/Shared\n") == .int(0))
+        #expect(Parsers.openHomeFolderCount("") == .int(0))
+        #expect(Parsers.openHomeFolderCount("find: /Users: No such file or directory\n") == nil)
         #expect(Parsers.bluetoothSharing(CommandResult(status: 0, stdout: "1\n")) == .bool(true))
         #expect(Parsers.bluetoothSharing(CommandResult(status: 0, stdout: "0\n")) == .bool(false))
         #expect(Parsers.bluetoothSharing(CommandResult(status: 1, stdout: "", stderr: "Domain 'com.apple.Bluetooth' not found.\n")) == .bool(false))
@@ -110,6 +114,8 @@ struct PostureCoreTests {
         #expect(try status("posture.core.internal-volumes-encrypted", ["disks.unencryptedVolumes": usb]) == .pass)
         #expect(try status("posture.core.external-volumes-encrypted", ["disks.unencryptedVolumes": usb]) == .fail)
         #expect(try status("posture.core.external-volumes-encrypted", [:]) == .unknown)
+        #expect(try status("posture.core.home-folders-private", ["accounts.openHomeFolderCount": .int(0)]) == .pass)
+        #expect(try status("posture.core.home-folders-private", ["accounts.openHomeFolderCount": .int(1)]) == .fail)
     }
 
     @Test func internetSharingFromTheNatPlist() {
