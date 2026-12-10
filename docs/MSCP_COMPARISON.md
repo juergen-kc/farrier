@@ -82,7 +82,7 @@ its guidance says to keep it if it's used.
 
 ## CIS Level 1 rules Farrier doesn't cover
 
-mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 27 of them. Of the other 73, these could be checked on any
+mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 28 of them. Of the other 72, these could be checked on any
 Mac, managed or not, and are candidates for new checks. The fact needed is in brackets.
 
 - 2.13.2: guest access to shared SMB folders off. [`sharing -l`]
