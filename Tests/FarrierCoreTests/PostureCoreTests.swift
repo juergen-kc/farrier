@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 37 checks")
+@Suite("posture.core: the 38 checks")
 struct PostureCoreTests {
-    @Test func packHas37ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas38ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 37)
-        #expect(Set(rules.map(\.id)).count == 37)
+        #expect(rules.count == 38)
+        #expect(Set(rules.map(\.id)).count == 38)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 34)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 35)
     }
 
     @Test func parsers() {
@@ -116,6 +116,30 @@ struct PostureCoreTests {
         #expect(try status("posture.core.external-volumes-encrypted", [:]) == .unknown)
         #expect(try status("posture.core.home-folders-private", ["accounts.openHomeFolderCount": .int(0)]) == .pass)
         #expect(try status("posture.core.home-folders-private", ["accounts.openHomeFolderCount": .int(1)]) == .fail)
+        #expect(try status("posture.core.screensaver-idle-time", ["screensaver.idleTime": .int(300)]) == .pass)
+        #expect(try status("posture.core.screensaver-idle-time", ["screensaver.idleTime": .int(900)]) == .pass)
+        #expect(try status("posture.core.screensaver-idle-time", ["screensaver.idleTime": .int(1200)]) == .fail)
+        #expect(try status("posture.core.screensaver-idle-time", ["screensaver.idleTime": .int(0)]) == .fail)
+        #expect(try status("posture.core.screensaver-idle-time", [:]) == .unknown)
+    }
+
+    @Test func screenSaverIdleTimeProfileFirst() {
+        let userManaged = SystemCollectors.screenSaverManagedPlist(user: NSUserName())
+        let computerManaged = "/Library/Managed Preferences/com.apple.screensaver.plist"
+        let byHost = "/usr/bin/defaults -currentHost read com.apple.screensaver idleTime"
+        func collect(_ files: [String: Data], _ runs: [String: CommandResult] = [:]) -> FactValue? {
+            SystemCollectors(runner: RecordedRunner(runs), readFile: { files[$0] }, fileExists: { files[$0] != nil })
+                .collect().facts["screensaver.idleTime"]
+        }
+        let local = [byHost: CommandResult(status: 0, stdout: "1200\n")]
+        #expect(collect([:], local) == .int(1200))
+        #expect(collect([computerManaged: plist(["idleTime": 600])], local) == .int(600))
+        #expect(collect([userManaged: plist(["idleTime": 300]), computerManaged: plist(["idleTime": 600])], local) == .int(300))
+        // A managed plist without the key: the local value.
+        #expect(collect([computerManaged: plist(["askForPassword": 1])], local) == .int(1200))
+        // Not set anywhere: unknown, not a guess at macOS' default.
+        #expect(collect([:], [byHost: CommandResult(status: 1, stdout: "", stderr:
+            "The domain/default pair of (com.apple.screensaver, idleTime) does not exist\n")]) == nil)
     }
 
     @Test func internetSharingFromTheNatPlist() {

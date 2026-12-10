@@ -33,6 +33,7 @@ Rules of the road:
 | `accounts.guestHomeFolder` | whether `/Users/Guest` exists | `true`, `false`; left out (`unavailable`) when `/Users` doesn't exist |
 | `accounts.openHomeFolderCount` | `/usr/bin/find /Users -mindepth 1 -maxdepth 1 -type d ! ( -perm 700 -o -perm 711 )` | how many folders in /Users other users can open, not counting Shared and Guest; the names aren't kept |
 | `screenlock` | `/usr/sbin/sysadminctl -screenLock status` (the current user) | `{ enabled, delaySeconds }`; `delaySeconds` 0 for "immediate" |
+| `screensaver.idleTime` | `/Library/Managed Preferences/<user>/com.apple.screensaver.plist`, then `/Library/Managed Preferences/com.apple.screensaver.plist`, then `/usr/bin/defaults -currentHost read com.apple.screensaver idleTime` (the current user) | seconds before the screen saver starts, 0 for never; left out when not set anywhere |
 | `smb.guestAccess` | `/usr/sbin/sysadminctl -smbGuestAccess status` | `true` if guests may open SMB shares, also while File Sharing is off |
 | `sharing.internet` | `/Library/Preferences/SystemConfiguration/com.apple.nat.plist` (`NAT.Enabled`); a managed MCX `forceInternetSharingOff` wins | `true`, `false`; no plist is `false` (never turned on), unless the folder itself is missing (`unavailable`) |
 | `sharing.bluetooth` | `/usr/bin/defaults -currentHost read com.apple.Bluetooth PrefKeyServicesEnabled` (the current user) | `true`, `false`; a missing key is `false`, the default |

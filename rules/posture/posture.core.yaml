@@ -647,3 +647,26 @@ rules:
       mscp: os_home_folders_secure
       cis: "5.1.1"
       nist800-53r5: "AC-6"
+
+  - id: posture.core.screensaver-idle-time
+    title: The screen saver starts within 15 minutes
+    kind: check
+    severity: low
+    collect: { fact: screensaver.idleTime }
+    expect:
+      all:
+        - { gt: 0 }     # 0 is "Never"
+        - { lt: 901 }
+    managedBy:
+      - payloadType: com.apple.screensaver
+      - { preference: com.apple.screensaver, keys: [idleTime] }
+    remediation:
+      automatic: false
+      guidance: >
+        The screen lock only helps once the screen saver starts or the display sleeps. In System Settings → Lock
+        Screen, set "Start Screen Saver when inactive" to 15 minutes or less (not Never). It is a setting of each
+        user; this check reads the current user's, or the value a profile sets.
+    mappings:
+      mscp: system_settings_screensaver_timeout_enforce
+      cis: "2.11.1"
+      nist800-53r5: "AC-11, IA-11"

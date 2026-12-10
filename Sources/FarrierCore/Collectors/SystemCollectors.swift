@@ -205,6 +205,7 @@ public struct SystemCollectors: Sendable {
         collectSoftwareUpdate(into: &facts, notes: &notes)
         collectLoginWindow(into: &facts, notes: &notes)
         collectInternetSharing(into: &facts, notes: &notes)
+        collectScreenSaverIdleTime(into: &facts, notes: &notes)
         collectDeclarationTypes(into: &facts, notes: &notes)
         collectManagedPreferences(into: &facts, notes: &notes)
         // The Guest account's home folder, left behind after the account was turned off. Only whether it exists, and
@@ -269,6 +270,49 @@ public struct SystemCollectors: Sendable {
     }
 
     static let systemConfigurationFolder = "/Library/Preferences/SystemConfiguration"
+    /// `screensaver.idleTime`: seconds of inactivity before the screen saver starts for the current user, 0 for never.
+    /// A profile's value wins: the user's own managed preferences, then the computer's; otherwise the user's ByHost
+    /// setting (`defaults -currentHost`). Not set anywhere: left out, as macOS' default isn't documented.
+    func collectScreenSaverIdleTime(into facts: inout [String: FactValue], notes: inout [CollectionNote]) {
+        let fact = "screensaver.idleTime"
+        for path in [Self.screenSaverManagedPlist(user: NSUserName()), "\(Self.managedPreferencesDirectory)/com.apple.screensaver.plist"] {
+            let (managed, problem) = loadPlist(path)
+            if let problem {
+                notes.append(CollectionNote(fact: fact, status: .failed, source: path, detail: problem))
+                return
+            }
+            if let value = managed?["idleTime"] {
+                guard let number = value.number, let seconds = Int(exactly: number) else {
+                    notes.append(CollectionNote(fact: fact, status: .unparsed, source: path, detail: "idleTime is not a number"))
+                    return
+                }
+                facts[fact] = .int(seconds)
+                notes.append(CollectionNote(fact: fact, status: .collected, source: path, detail: nil))
+                return
+            }
+        }
+        let arguments = ["-currentHost", "read", "com.apple.screensaver", "idleTime"]
+        let label = (["/usr/bin/defaults"] + arguments).joined(separator: " ")
+        guard let result = runner.run("/usr/bin/defaults", arguments, timeout: 10) else {
+            notes.append(CollectionNote(fact: fact, status: .unavailable, source: label, detail: "not found"))
+            return
+        }
+        let text = result.combined.trimmingCharacters(in: .whitespacesAndNewlines)
+        if result.status == 0, let seconds = Int(text) {
+            facts[fact] = .int(seconds)
+            notes.append(CollectionNote(fact: fact, status: .collected, source: label, detail: nil))
+        } else if text.contains("does not exist") || text.contains("not found") {
+            notes.append(CollectionNote(fact: fact, status: .unavailable, source: label, detail: "not set"))
+        } else {
+            notes.append(CollectionNote(fact: fact, status: result.status == 0 ? .unparsed : .failed, source: label,
+                                        detail: "exit \(result.status): \(text.prefix(160))"))
+        }
+    }
+
+    static func screenSaverManagedPlist(user: String) -> String {
+        "\(managedPreferencesDirectory)/\(user)/com.apple.screensaver.plist"
+    }
+
     static let natPlist = "/Library/Preferences/SystemConfiguration/com.apple.nat.plist"
 
     /// `sharing.internet`: whether Internet Sharing is on. A managed `forceInternetSharingOff` wins; no nat plist (in an
