@@ -64,6 +64,8 @@ public struct FarrierContext {
     public var debugRunner: CommandRunning = ProcessRunner()
     /// The home folder whose DiagnosticReports `crash_reports` reads (with /Library/Logs/DiagnosticReports).
     public var crashHome: String = FileManager.default.homeDirectoryForCurrentUser.path
+    /// The Mac's own crash report folder, read beside `crashHome`'s; nil leaves it out (tests).
+    public var crashSystemFolder: String? = CrashReports.systemFolder
     /// Checks for pending updates (macOS, Homebrew, App Store).
     public var collectUpdates: (Set<String>?) -> UpdatesReport = { UpdatesCollector.run(only: $0) }
     /// What applies updates: Homebrew's and mas's paths (nil if missing) and a runner with the user's environment.
@@ -496,12 +498,12 @@ public enum Operations {
                                     limit: Int = 50, now: Date = Date()) throws -> CrashReportList {
         guard days >= 1, days <= 365 else { throw OperationError("`days` must be between 1 and 365") }
         guard limit >= 1, limit <= 500 else { throw OperationError("`limit` must be between 1 and 500") }
-        return CrashReports.list(home: ctx.crashHome, since: now.addingTimeInterval(-Double(days) * 86_400), process: process,
+        return CrashReports.list(home: ctx.crashHome, system: ctx.crashSystemFolder, since: now.addingTimeInterval(-Double(days) * 86_400), process: process,
                                  includeOther: includeOther, limit: limit)
     }
 
     public static func crashReport(_ ctx: FarrierContext, name: String) throws -> CrashReportDetail {
-        do { return try CrashReports.detail(home: ctx.crashHome, name: name) } catch let e as PlanError { throw OperationError(e.description) }
+        do { return try CrashReports.detail(home: ctx.crashHome, system: ctx.crashSystemFolder, name: name) } catch let e as PlanError { throw OperationError(e.description) }
     }
 
     public static func processSnapshot(_ ctx: FarrierContext, seconds: Int = 2, count: Int = 10) throws -> ProcessSnapshot {

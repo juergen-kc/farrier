@@ -41,8 +41,11 @@ public struct CrashReportList: Codable, Sendable {
 }
 
 public enum CrashReports {
-    public static func folders(home: String) -> [String] {
-        ["\(home)/Library/Logs/DiagnosticReports", "/Library/Logs/DiagnosticReports"]
+    /// The Mac's own report folder, read beside the user's. Tests pass nil, so they see only their own reports.
+    public static let systemFolder = "/Library/Logs/DiagnosticReports"
+
+    public static func folders(home: String, system: String? = systemFolder) -> [String] {
+        ["\(home)/Library/Logs/DiagnosticReports"] + (system.map { [$0] } ?? [])
     }
 
     static func kind(_ bugType: String?) -> String {
@@ -86,12 +89,12 @@ public enum CrashReports {
 
     /// Reports newer than `since`, newest first (by the time in the report, else the file's). `process`: only that process (case-insensitive).
     /// `includeOther`: also bug types other than crashes, panics and hangs (analytics, resource reports, …).
-    public static func list(home: String, since: Date, process: String? = nil, includeOther: Bool = false,
-                            limit: Int = 50) -> CrashReportList {
+    public static func list(home: String, system: String? = systemFolder, since: Date, process: String? = nil,
+                            includeOther: Bool = false, limit: Int = 50) -> CrashReportList {
         var found: [(Date, CrashReportSummary)] = []
         var unreadable: [String] = []
         let fm = FileManager.default
-        for dir in folders(home: home) {
+        for dir in folders(home: home, system: system) {
             guard fm.fileExists(atPath: dir) else { continue }
             guard let names = try? fm.contentsOfDirectory(atPath: dir) else { unreadable.append("\(dir): no permission"); continue }
             for name in names where name.hasSuffix(".ips") || name.hasSuffix(".panic") {
@@ -114,11 +117,12 @@ public enum CrashReports {
     }
 
     /// One report in detail. `name` is a file name from `list` (looked up in the report folders only, never a path).
-    public static func detail(home: String, name: String, maxBytes: Int = 8 * 1024 * 1024) throws -> CrashReportDetail {
+    public static func detail(home: String, system: String? = systemFolder, name: String,
+                              maxBytes: Int = 8 * 1024 * 1024) throws -> CrashReportDetail {
         guard !name.contains("/"), !name.hasPrefix("."), name.hasSuffix(".ips") || name.hasSuffix(".panic") else {
             throw PlanError("`report` is a report's file name as the list shows it")
         }
-        guard let path = folders(home: home).map({ "\($0)/\(name)" }).first(where: { FileManager.default.fileExists(atPath: $0) }) else {
+        guard let path = folders(home: home, system: system).map({ "\($0)/\(name)" }).first(where: { FileManager.default.fileExists(atPath: $0) }) else {
             throw PlanError("no report \(name) in the DiagnosticReports folders")
         }
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: path), (attrs[.type] as? FileAttributeType) == .typeRegular,

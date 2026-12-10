@@ -132,6 +132,9 @@ public struct SystemCollectors: Sendable {
         Source(fact: "accounts.rootEnabled", executable: "/usr/bin/dscl", arguments: [".", "-read", "/Users/root", "AuthenticationAuthority"]) {
             Parsers.rootAccountEnabled($0.combined)
         },
+        Source(fact: "accounts.passwordHintCount", executable: "/usr/bin/dscl", arguments: ["-plist", ".", "-readall", "/Users", "RecordName", "hint"]) {
+            $0.status == 0 ? Parsers.passwordHintCount($0.stdout) : nil
+        },
         Source(fact: "screenlock", executable: "/usr/sbin/sysadminctl", arguments: ["-screenLock", "status"]) {
             Parsers.screenLock($0.combined)
         },
@@ -188,6 +191,14 @@ public struct SystemCollectors: Sendable {
         collectLoginWindow(into: &facts, notes: &notes)
         collectDeclarationTypes(into: &facts, notes: &notes)
         collectManagedPreferences(into: &facts, notes: &notes)
+        // The Guest account's home folder, left behind after the account was turned off. Only whether it exists, and
+        // only where /Users does: elsewhere "absent" would be a guess.
+        if fileExists("/Users") {
+            facts["accounts.guestHomeFolder"] = .bool(fileExists(Self.guestHomeFolder))
+            notes.append(CollectionNote(fact: "accounts.guestHomeFolder", status: .collected, source: Self.guestHomeFolder, detail: nil))
+        } else {
+            notes.append(CollectionNote(fact: "accounts.guestHomeFolder", status: .unavailable, source: "/Users", detail: "not found"))
+        }
 
         let launch = LaunchItemsCollector(fileExists: fileExists, readFile: readFile, signatures: signatures).collect()
         if let value = launch.value { facts[LaunchItemsCollector.fact] = value }
@@ -196,6 +207,7 @@ public struct SystemCollectors: Sendable {
     }
 
     static let managedPreferencesDirectory = "/Library/Managed Preferences"
+    static let guestHomeFolder = "/Users/Guest"
 
     static let loginWindowPlist = "/Library/Preferences/com.apple.loginwindow.plist"
     static let loginWindowManagedPlist = "/Library/Managed Preferences/com.apple.loginwindow.plist"

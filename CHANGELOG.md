@@ -3,6 +3,14 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
+## Unreleased
+
+- Posture: four new checks from mSCP's CIS Level 1 rules, so `posture.core` has 29 (26 mapped to mSCP):
+  no web server on port 80 (CIS 4.2), the NFS server off (4.3), no user account with a password hint (2.12.1), and
+  no leftover `/Users/Guest` folder (5.9). Two new facts: `accounts.passwordHintCount` (only the number of accounts
+  with a hint, never the hint) and `accounts.guestHomeFolder`.
+- Docs: `docs/MSCP_COMPARISON.md` compares each posture check with its mSCP rule.
+
 ## 0.4.6
 
 - MCP: tools reject arguments they don't know instead of ignoring them, so a misspelt option (`flagedOnly`) is an

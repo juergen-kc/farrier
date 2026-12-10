@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 25 checks")
+@Suite("posture.core: the 29 checks")
 struct PostureCoreTests {
-    @Test func packHas25ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas29ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 25)
-        #expect(Set(rules.map(\.id)).count == 25)
+        #expect(rules.count == 29)
+        #expect(Set(rules.map(\.id)).count == 29)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 20)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 26)
     }
 
     @Test func parsers() {
@@ -38,6 +38,46 @@ struct PostureCoreTests {
         #expect(Parsers.screenLock(ts + "screenLock delay is 300 seconds\n") == .object(["enabled": .bool(true), "delaySeconds": .int(300)]))
         #expect(Parsers.screenLock(ts + "screenLock is off\n") == .object(["enabled": .bool(false)]))
         #expect(Parsers.screenLock("usage: sysadminctl …") == nil)
+        func users(_ records: String...) -> String {
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0"><array>\(records.joined())</array></plist>
+            """
+        }
+        func user(_ name: String, hint: String? = nil) -> String {
+            let h = hint.map { "<key>dsAttrTypeStandard:AuthenticationHint</key><array><string>\($0)</string></array>" } ?? ""
+            return "<dict><key>dsAttrTypeStandard:RecordName</key><array><string>\(name)</string></array>\(h)</dict>"
+        }
+        #expect(Parsers.passwordHintCount(users(user("_amavisd"), user("juergen"))) == .int(0))
+        #expect(Parsers.passwordHintCount(users(user("juergen", hint: ""), user("guest", hint: " \n"))) == .int(0))   // empty hints
+        #expect(Parsers.passwordHintCount(users(user("juergen", hint: "my dog's name"), user("guest", hint: "x"))) == .int(2))
+        // A hint with a line break is still one account's hint.
+        #expect(Parsers.passwordHintCount(users(user("juergen", hint: "\nsecret"), user("root"))) == .int(1))
+        #expect(Parsers.passwordHintCount(users(user("juergen", hint: "DS Error\nsecret"))) == .int(1))
+        #expect(Parsers.passwordHintCount("") == nil)
+        #expect(Parsers.passwordHintCount("DS Error: -14009 (eDSUnknownNodeName)\n") == nil)
+    }
+
+    @Test func newChecks() throws {
+        #expect(try status("posture.core.web-server-off", ["network.listeningTCP": .array([.int(22)])]) == .pass)
+        #expect(try status("posture.core.web-server-off", ["network.listeningTCP": .array([.int(80)])]) == .fail)
+        #expect(try status("posture.core.nfs-server-off", ["network.listeningTCP": .array([])]) == .pass)
+        #expect(try status("posture.core.nfs-server-off", ["network.listeningTCP": .array([.int(111), .int(2049)])]) == .fail)
+        #expect(try status("posture.core.account-password-hints", ["accounts.passwordHintCount": .int(0)]) == .pass)
+        #expect(try status("posture.core.account-password-hints", ["accounts.passwordHintCount": .int(1)]) == .fail)
+        #expect(try status("posture.core.account-password-hints", [:]) == .unknown)
+        #expect(try status("posture.core.guest-folder-removed", ["accounts.guestHomeFolder": .bool(false)]) == .pass)
+        #expect(try status("posture.core.guest-folder-removed", ["accounts.guestHomeFolder": .bool(true)]) == .fail)
+    }
+
+    @Test func guestHomeFolderIsOnlyWhetherItExists() {
+        let with = SystemCollectors(runner: RecordedRunner([:]), readFile: { _ in nil }, fileExists: { $0 == "/Users" || $0 == "/Users/Guest" }).collect()
+        #expect(with.facts["accounts.guestHomeFolder"] == .bool(true))
+        let without = SystemCollectors(runner: RecordedRunner([:]), readFile: { _ in nil }, fileExists: { $0 == "/Users" }).collect()
+        #expect(without.facts["accounts.guestHomeFolder"] == .bool(false))
+        // No /Users at all: unknown, not "no folder".
+        let noUsers = SystemCollectors(runner: RecordedRunner([:]), readFile: { _ in nil }, fileExists: { _ in false }).collect()
+        #expect(noUsers.facts["accounts.guestHomeFolder"] == nil)
     }
 
     @Test func loginWindowSettingsKeepNoUserNames() {

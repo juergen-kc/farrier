@@ -29,6 +29,8 @@ Rules of the road:
 | `softwareupdate.managedKeys` | the managed preferences above | the keys a profile sets |
 | `sip.authenticatedRoot` | `/usr/bin/csrutil authenticated-root status` | `enabled`, `disabled` (the sealed system volume) |
 | `accounts.rootEnabled` | `/usr/bin/dscl . -read /Users/root AuthenticationAuthority` | `true` if the root account has an authentication authority that isn't disabled; `false` without one |
+| `accounts.passwordHintCount` | `/usr/bin/dscl -plist . -readall /Users RecordName hint` | how many local accounts have a password hint; the hints and names aren't kept |
+| `accounts.guestHomeFolder` | whether `/Users/Guest` exists | `true`, `false`; left out (`unavailable`) when `/Users` doesn't exist |
 | `screenlock` | `/usr/sbin/sysadminctl -screenLock status` (the current user) | `{ enabled, delaySeconds }`; `delaySeconds` 0 for "immediate" |
 | `loginwindow.prefs` | `/Library/Preferences/com.apple.loginwindow.plist`, overridden by the managed preferences | `{ autoLogin, GuestEnabled, RetriesUntilHint, SHOWFULLNAME }`; `autoLogin` says whether `autoLoginUser` is set (the name isn't kept); the others only when set |
 | `firewall.stealthMode` | `/usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode` | `on`, `off` |

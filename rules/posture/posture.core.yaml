@@ -451,3 +451,68 @@ rules:
       mscp: system_settings_airplay_receiver_disable
       cis: "2.3.1.2"
       nist800-53r5: "CM-7, CM-7(1)"
+
+  - id: posture.core.web-server-off
+    title: No web server listens on port 80
+    kind: check
+    severity: medium
+    collect: { fact: network.listeningTCP }
+    expect: { each: { notEquals: 80 } }
+    remediation:
+      automatic: false
+      guidance: >
+        macOS includes Apache, which is off unless someone turned it on. If it's on and nothing needs it, stop it
+        with `sudo apachectl stop` and `sudo launchctl disable system/org.apache.httpd`. If another program listens
+        on port 80 (a development server, a container), bind it to 127.0.0.1 unless other computers must reach it.
+    mappings:
+      mscp: os_httpd_disable
+      cis: "4.2"
+      nist800-53r5: "AC-3, AC-17"
+
+  - id: posture.core.nfs-server-off
+    title: The NFS server is off
+    kind: check
+    severity: medium
+    collect: { fact: network.listeningTCP }
+    expect: { each: { notEquals: 2049 } }
+    remediation:
+      automatic: false
+      guidance: >
+        The NFS server shares folders listed in /etc/exports with other computers. If nothing needs them, turn it
+        off with `sudo nfsd disable`, then remove or empty /etc/exports.
+    mappings:
+      mscp: os_nfsd_disable
+      cis: "4.3"
+      nist800-53r5: "AC-3, AC-17"
+
+  - id: posture.core.account-password-hints
+    title: No user account has a password hint
+    kind: check
+    severity: low
+    collect: { fact: accounts.passwordHintCount }
+    expect: { equals: 0 }
+    remediation:
+      automatic: false
+      guidance: >
+        A password hint often gives the password away, and it is stored readable by everyone on the Mac. Remove it
+        in System Settings → Users & Groups (ⓘ next to the user → Change Password, with an empty hint), or with
+        `sudo dscl . -delete /Users/<name> hint`. `dscl . -list /Users hint` shows which accounts have one.
+    mappings:
+      mscp: os_password_hint_remove
+      cis: "2.12.1"
+      nist800-53r5: "IA-6"
+
+  - id: posture.core.guest-folder-removed
+    title: No leftover Guest home folder
+    kind: check
+    severity: low
+    collect: { fact: accounts.guestHomeFolder }
+    expect: { equals: false }
+    remediation:
+      automatic: false
+      guidance: >
+        /Users/Guest can be left behind after the guest account is turned off, with whatever was saved in it. If
+        the guest account is off and nobody needs those files, remove it with `sudo rm -R /Users/Guest`.
+    mappings:
+      mscp: os_guest_folder_removed
+      cis: "5.9"
