@@ -391,6 +391,15 @@ enum PrivilegedFacts {
             if let value = Parsers.sudoSettings(result.stdout) { return (value, nil) }
             // No snippet, unlike the other facts: as root, sudo -V prints the sudoers settings themselves.
             return (nil, "unrecognised sudo -V output (exit \(result.status))")
+        case .systemWorldWritable:
+            let root = Parsers.systemFolderRoot
+            guard let result = ProcessRunner().run("/usr/bin/find", [root, "-type", "d", "-perm", "-2", "-print"], timeout: 60) else {
+                return (nil, "/usr/bin/find not found")
+            }
+            if result.timedOut { return (nil, "find timed out") }
+            // find exits 1 when it couldn't read some folders; the parser counts those from stderr.
+            if let value = Parsers.worldWritableSystemFolders(stdout: result.stdout, stderr: result.stderr) { return (value, nil) }
+            return (nil, "unrecognised find output (exit \(result.status))")
         }
     }
 

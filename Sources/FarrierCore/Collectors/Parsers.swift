@@ -295,6 +295,25 @@ public enum Parsers {
                         "logAllowed": .bool(text.contains("Log when a command is allowed by sudoers"))])
     }
 
+    /// The folder CIS 5.1.6 covers: /System on the data volume, the part of /System that isn't sealed.
+    public static let systemFolderRoot = "/System/Volumes/Data/System"
+
+    /// `find <systemFolderRoot> -type d -perm -2 -print` as root → `{ count, paths, unreadable }`: the world-writable
+    /// folders (the first 50 paths) and how many folders find couldn't read (one stderr line each). Asset folders
+    /// named `locks` or `downloadDir`, and what's in them, are left out: MobileAsset makes them world-writable on
+    /// purpose. Unknown (nil) if the root is missing or a line isn't under it.
+    public static func worldWritableSystemFolders(stdout: String, stderr: String) -> FactValue? {
+        let root = systemFolderRoot
+        if stderr.contains("\(root): No such file or directory") { return nil }
+        let lines = stdout.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+        guard lines.allSatisfy({ $0 == root || $0.hasPrefix(root + "/") }) else { return nil }
+        let excluded: Set<Substring> = ["locks", "downloadDir"]
+        let paths = lines.filter { path in !path.split(separator: "/").contains { excluded.contains($0) } }.sorted()
+        let unreadable = stderr.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.count
+        return .object(["count": .int(paths.count), "paths": .array(paths.prefix(50).map { .string($0) }),
+                        "unreadable": .int(unreadable)])
+    }
+
     /// Internet Sharing from `/Library/Preferences/SystemConfiguration/com.apple.nat.plist` (`NAT.Enabled`) and the
     /// managed MCX `forceInternetSharingOff`, which wins. No plist (nil) means it was never turned on.
     public static func internetSharing(nat: [String: FactValue]?, mcx: [String: FactValue]?) -> FactValue? {

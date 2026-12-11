@@ -6,13 +6,15 @@ schemas and file formats. Each section below is the text of its GitHub release.
 ## Unreleased
 
 - Upgrading: `farrier posture` can report a new failure on a Mac that passed before: the sudo timeout check fails
-  unless sudo asks for the password every time. Its guidance says how to set it. The sudo checks need the helper;
-  without it they're unknown.
-- Posture: four new checks from mSCP's CIS Level 1 rules, so `posture.core` has 43 (40 mapped to mSCP): the time
+  unless sudo asks for the password every time. Its guidance says how to set it. The sudo and system folder checks need the
+  helper; without it they're unknown.
+- Posture: five new checks from mSCP's CIS Level 1 rules, so `posture.core` has 44 (41 mapped to mSCP): the time
   synchronisation daemon `timed` is loaded (CIS 2.3.2.2); sudo asks for the password every time (5.4), again in each
-  terminal (5.5), and logs the commands it allows (5.11).
+  terminal (5.5), and logs the commands it allows (5.11); and no folder in /System on the data volume is
+  world-writable (5.1.6).
 - Facts: `time.syncDaemon`, read without root. `sudo.settings`, read by the helper with `sudo -V` as root: the
   timeout, the timestamp type and whether allowed commands are logged, and nothing else from sudoers.
+  `system.worldWritableFolders`, found by the helper as root.
 
 ## 0.5.1
 
