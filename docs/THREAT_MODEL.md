@@ -70,6 +70,9 @@
     agents install them readable by root only) and returns the same parsed fields as the CLI's `launchd.items`:
     label, program, script, signature. Never the plist itself, and never a program inside the caller's
     privacy-protected folders, which it treats as the CLI does.
+  - `sudo.settings` runs `sudo -V` as root, which prints the sudoers settings, and returns three values from it:
+    the timeout, the timestamp type and whether allowed commands are logged. An output it doesn't recognise is
+    reported by exit status only, with none of the text.
 - The helper has a fixed verb set. Payloads are typed and versioned, and unknown fields are rejected.
 - The helper **re-derives** everything. It re-matches each item against the rule's allowed roots, resolves
   paths with `O_NOFOLLOW`, checks the owner, refuses hard-linked files with a link count above 1, and
