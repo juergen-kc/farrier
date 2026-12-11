@@ -16,6 +16,11 @@ schemas and file formats. Each section below is the text of its GitHub release.
   `sfltool dumpbtm` as root: the system-wide items and the caller's own (never other users'), each with its name,
   type, developer and team ID, whether it's on, allowed and managed by MDM, and its paths.
 
+- Full Disk Access: `farrier helper full-disk-access` gives instructions that also work on macOS 27.3, where the
+  System Settings link reportedly stops at Privacy & Security and dragging an app into the list no longer works. It
+  says to click Full Disk Access, add Farrier with +, and choose full access rather than chosen folders, since a
+  folder grant doesn't count. README, the `setup-check` runbook and the docs follow.
+
 ## 0.5.2
 
 - Upgrading: `farrier posture` can report a new failure on a Mac that passed before: the sudo timeout check fails

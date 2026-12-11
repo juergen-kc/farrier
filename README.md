@@ -99,8 +99,10 @@ An admin dialog appears once, to enroll the approval key that changes to your Ma
 farrier helper full-disk-access
 ```
 
-This opens the right System Settings pane and waits until Farrier has Full Disk Access. Only the root helper uses
-that access, never your terminal or AI client. It's needed for the checks that read privacy-protected data.
+This opens System Settings and waits until Farrier has Full Disk Access. On macOS 27.3 and later it stops at
+Privacy & Security: click Full Disk Access, add Farrier with **+**, and choose full access rather than chosen
+folders. Only the root helper uses that access, never your terminal or AI client. It's needed for the checks that
+read privacy-protected data.
 
 **Requirements:** macOS 14 Sonoma or later. Apple silicon is the primary target, and Intel is best-effort.
 

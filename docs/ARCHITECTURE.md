@@ -240,8 +240,8 @@ The same keychain also refuses SSH sessions (finding F4).
   means re-enrolling, which is journaled and needs admin authorization again.
 - **Full Disk Access for the helper.** Setup asks the user to grant Full Disk Access to `Farrier.app`. That grant
   covers the helper, the LaunchDaemon in the bundle (verified). Farrier detects whether the grant is there by having
-  the helper try a known protected read, opens System Settings → Privacy & Security → Full Disk Access when it's
-  missing, and reports TCC-dependent checks as "unknown (no Full Disk Access)" rather than as passed or failed.
+  the helper try a known protected read, opens System Settings at Full Disk Access when it's missing (from macOS
+  27.3 the link stops at Privacy & Security, so the instructions name the last step), and reports TCC-dependent checks as "unknown (no Full Disk Access)" rather than as passed or failed.
 - The authorization right stays in the system database until removed, so **uninstall must remove it**
   (`security authorizationdb remove`). The database also records the identity of the code that created the right.
 

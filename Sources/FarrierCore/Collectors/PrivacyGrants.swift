@@ -81,6 +81,7 @@ public enum FullDiskAccess {
     /// Shown wherever a fact is missing for lack of the grant.
     public static let missingHint = "Farrier.app doesn't have Full Disk Access; run `farrier helper full-disk-access`"
 
-    /// System Settings → Privacy & Security → Full Disk Access.
+    /// System Settings → Privacy & Security → Full Disk Access. From macOS 27.3 (reported, not yet verified here) this
+    /// opens only Privacy & Security, so the printed instructions tell the user to click Full Disk Access.
     public static let settingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
 }
