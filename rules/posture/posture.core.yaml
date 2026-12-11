@@ -686,3 +686,21 @@ rules:
     mappings:
       mscp: os_system_wide_applications_configure
       cis: "5.1.5"
+
+  - id: posture.core.time-sync-on
+    title: The time synchronisation daemon is loaded
+    kind: check
+    severity: low
+    collect: { fact: time.syncDaemon }
+    expect: { equals: true }
+    remediation:
+      automatic: false
+      guidance: >
+        `timed` keeps the clock in step with a time server. Log timestamps, certificate checks and Kerberos all
+        depend on a correct clock. It is loaded by default; if it isn't, load it again with
+        `sudo launchctl load -w /System/Library/LaunchDaemons/com.apple.timed.plist`. Which time server it uses, and
+        whether the time is set automatically (CIS 2.3.2.1), are better enforced with a configuration profile.
+    mappings:
+      mscp: os_time_server_enabled
+      cis: "2.3.2.2"
+      nist800-53r5: "AU-12(1), SC-45(1)"

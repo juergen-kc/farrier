@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 39 checks")
+@Suite("posture.core: the 40 checks")
 struct PostureCoreTests {
-    @Test func packHas39ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas40ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 39)
-        #expect(Set(rules.map(\.id)).count == 39)
+        #expect(rules.count == 40)
+        #expect(Set(rules.map(\.id)).count == 40)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 36)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 37)
     }
 
     @Test func parsers() {
@@ -55,6 +55,10 @@ struct PostureCoreTests {
         #expect(Parsers.bluetoothSharing(CommandResult(status: 1, stdout: "", stderr:
             "The domain/default pair of (com.apple.Bluetooth, PrefKeyServicesEnabled) does not exist\n")) == .bool(false))
         #expect(Parsers.bluetoothSharing(CommandResult(status: 1, stdout: "", stderr: "Could not open prefs\n")) == nil)
+        #expect(Parsers.timeSyncDaemon(CommandResult(status: 0, stdout: "system/com.apple.timed = {\n\tstate = running\n")) == .bool(true))
+        #expect(Parsers.timeSyncDaemon(CommandResult(status: 113, stdout: "", stderr:
+            "Bad request.\nCould not find service \"com.apple.timed\" in domain for system\n")) == .bool(false))
+        #expect(Parsers.timeSyncDaemon(CommandResult(status: 1, stdout: "", stderr: "Operation not permitted\n")) == nil)
         let pmset = """
         Battery Power:
          Sleep On Power Button 1
@@ -106,6 +110,9 @@ struct PostureCoreTests {
         #expect(try status("posture.core.internet-sharing-off", ["sharing.internet": .bool(true)]) == .fail)
         #expect(try status("posture.core.bluetooth-sharing-off", ["sharing.bluetooth": .bool(false)]) == .pass)
         #expect(try status("posture.core.bluetooth-sharing-off", ["sharing.bluetooth": .bool(true)]) == .fail)
+        #expect(try status("posture.core.time-sync-on", ["time.syncDaemon": .bool(true)]) == .pass)
+        #expect(try status("posture.core.time-sync-on", ["time.syncDaemon": .bool(false)]) == .fail)
+        #expect(try status("posture.core.time-sync-on", [:]) == .unknown)
         #expect(try status("posture.core.power-nap-off", ["power.settings": .object(["powernap": .bool(false)])]) == .pass)
         #expect(try status("posture.core.power-nap-off", ["power.settings": .object(["powernap": .bool(true)])]) == .fail)
         #expect(try status("posture.core.wake-for-network-off", ["power.settings": .object([:])]) == .pass)
