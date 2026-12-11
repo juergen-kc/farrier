@@ -158,6 +158,10 @@ public struct SystemCollectors: Sendable {
                arguments: ["-currentHost", "read", "com.apple.Bluetooth", "PrefKeyServicesEnabled"]) {
             Parsers.bluetoothSharing($0)
         },
+        // The system domain can be read without privileges; loaded is what mSCP checks (timed runs on demand).
+        Source(fact: "time.syncDaemon", executable: "/bin/launchctl", arguments: ["print", "system/com.apple.timed"]) {
+            Parsers.timeSyncDaemon($0)
+        },
         // Sockets of all users are listed without privileges (no process names, which would need root).
         Source(fact: "network.listeningTCP", executable: "/usr/sbin/netstat", arguments: ["-anp", "tcp"]) {
             Parsers.listeningTCPPorts($0.stdout)

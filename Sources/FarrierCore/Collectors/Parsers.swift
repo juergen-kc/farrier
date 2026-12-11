@@ -276,6 +276,14 @@ public enum Parsers {
         return nil
     }
 
+    /// `launchctl print system/com.apple.timed` → whether the time synchronisation daemon is loaded. Exit 0 is loaded;
+    /// exit 113 ("Could not find service") is not loaded (unloaded or disabled); any other failure is unknown.
+    public static func timeSyncDaemon(_ result: CommandResult) -> FactValue? {
+        if result.status == 0 { return .bool(true) }
+        if result.status == 113 || result.combined.contains("Could not find service") { return .bool(false) }
+        return nil
+    }
+
     /// Internet Sharing from `/Library/Preferences/SystemConfiguration/com.apple.nat.plist` (`NAT.Enabled`) and the
     /// managed MCX `forceInternetSharingOff`, which wins. No plist (nil) means it was never turned on.
     public static func internetSharing(nat: [String: FactValue]?, mcx: [String: FactValue]?) -> FactValue? {

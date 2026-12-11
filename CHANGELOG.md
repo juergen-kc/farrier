@@ -3,6 +3,11 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
+## Unreleased
+
+- Posture: a new check from mSCP's CIS Level 1 rules, so `posture.core` has 40 (37 mapped to mSCP): the time
+  synchronisation daemon `timed` is loaded (CIS 2.3.2.2). New fact: `time.syncDaemon`, read without root.
+
 ## 0.5.1
 
 - Upgrading: `farrier posture` can report new failures on a Mac that passed before, most often the home folder

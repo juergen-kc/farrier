@@ -38,6 +38,7 @@ Rules of the road:
 | `smb.guestAccess` | `/usr/sbin/sysadminctl -smbGuestAccess status` | `true` if guests may open SMB shares, also while File Sharing is off |
 | `sharing.internet` | `/Library/Preferences/SystemConfiguration/com.apple.nat.plist` (`NAT.Enabled`); a managed MCX `forceInternetSharingOff` wins | `true`, `false`; no plist is `false` (never turned on), unless the folder itself is missing (`unavailable`) |
 | `sharing.bluetooth` | `/usr/bin/defaults -currentHost read com.apple.Bluetooth PrefKeyServicesEnabled` (the current user) | `true`, `false`; a missing key is `false`, the default |
+| `time.syncDaemon` | `/bin/launchctl print system/com.apple.timed` | `true` if the time synchronisation daemon is loaded, `false` if launchd can't find it (unloaded or disabled) |
 | `power.settings` | `/usr/bin/pmset -g custom` | `{ powernap, womp }`, each `true` if on for any power source; a setting no source lists is left out |
 | `disks.unencryptedVolumes` | `/usr/sbin/diskutil apfs list -plist`, `diskutil info -plist` for `/` and each container's store | `{ internal, external }`: unencrypted user APFS volumes as "Name (diskXsY)". Skips system roles, the boot Data volume (see FileVault) and disk images; unknown if any `diskutil` call fails |
 | `loginwindow.prefs` | `/Library/Preferences/com.apple.loginwindow.plist`, overridden by the managed preferences | `{ autoLogin, GuestEnabled, RetriesUntilHint, SHOWFULLNAME }`; `autoLogin` says whether `autoLoginUser` is set (the name isn't kept); the others only when set |
