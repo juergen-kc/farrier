@@ -771,3 +771,20 @@ rules:
     mappings:
       mscp: os_world_writable_system_folder_configure
       cis: "5.1.6"
+
+  - id: posture.core.amfi-on
+    title: Apple Mobile File Integrity is on
+    kind: check
+    severity: high
+    collect: { fact: amfi.enabled }
+    expect: { equals: true }
+    remediation:
+      automatic: false
+      guidance: >
+        Apple Mobile File Integrity (AMFI) enforces code signatures and entitlements. The boot argument
+        `amfi_get_out_of_my_way` turns it off, so unsigned or altered code runs unchecked. Remove it with
+        `sudo nvram boot-args=""` (or set `boot-args` again without it) and restart. On a Mac with Apple silicon, boot
+        arguments only take effect once startup security has been lowered, so check Startup Security Utility too.
+    mappings:
+      mscp: os_mobile_file_integrity_enable
+      cis: "5.1.3"

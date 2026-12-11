@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 44 checks")
+@Suite("posture.core: the 45 checks")
 struct PostureCoreTests {
-    @Test func packHas44ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas45ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 44)
-        #expect(Set(rules.map(\.id)).count == 44)
+        #expect(rules.count == 45)
+        #expect(Set(rules.map(\.id)).count == 45)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 41)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 42)
     }
 
     @Test func parsers() {
@@ -78,6 +78,18 @@ struct PostureCoreTests {
             .replacingOccurrences(of: "timeout: 5.0", with: "timeout: 0.0").replacingOccurrences(of: "record: tty", with: "record: global")
         #expect(Parsers.sudoSettings(hardened) == .object(["timeoutMinutes": .double(0), "timestampType": .string("global"),
                                                            "logAllowed": .bool(false)]))
+        let nvram = { (args: String) in CommandResult(status: 0, stdout: "boot-args\t\(args)\n") }
+        #expect(Parsers.amfiEnabled(nvram("")) == .bool(true))
+        #expect(Parsers.amfiEnabled(nvram("-v debug=0x144")) == .bool(true))
+        #expect(Parsers.amfiEnabled(nvram("-v amfi_get_out_of_my_way=1")) == .bool(false))
+        #expect(Parsers.amfiEnabled(nvram("amfi_get_out_of_my_way=0x1 cs_enforcement_disable=1")) == .bool(false))
+        #expect(Parsers.amfiEnabled(nvram("amfi_get_out_of_my_way")) == .bool(false))
+        #expect(Parsers.amfiEnabled(nvram("amfi_get_out_of_my_way=0")) == .bool(true))
+        #expect(Parsers.amfiEnabled(nvram("not_amfi_get_out_of_my_way=1")) == .bool(true))
+        #expect(Parsers.amfiEnabled(CommandResult(status: 1, stdout: "", stderr:
+            "nvram: Error getting variable - 'boot-args': (iokit/common) data was not found\n")) == .bool(true))
+        #expect(Parsers.amfiEnabled(CommandResult(status: 1, stdout: "", stderr: "nvram: (iokit/common) not permitted\n")) == nil)
+        #expect(Parsers.amfiEnabled(CommandResult(status: 0, stdout: "something else\n")) == nil)
         let sys = "/System/Volumes/Data/System"
         let found = """
         \(sys)/Library/AssetsV2/locks
@@ -163,6 +175,9 @@ struct PostureCoreTests {
         #expect(try status("posture.core.sudo-per-terminal", sudo(5, "ppid", true)) == .fail)
         #expect(try status("posture.core.sudo-logs-commands", sudo(5, "tty", true)) == .pass)
         #expect(try status("posture.core.sudo-logs-commands", sudo(5, "tty", false)) == .fail)
+        #expect(try status("posture.core.amfi-on", ["amfi.enabled": .bool(true)]) == .pass)
+        #expect(try status("posture.core.amfi-on", ["amfi.enabled": .bool(false)]) == .fail)
+        #expect(try status("posture.core.amfi-on", [:]) == .unknown)
         let sysID = "posture.core.system-folders-not-world-writable"
         #expect(try status(sysID, ["system.worldWritableFolders": .object(["count": .int(0), "paths": .array([]), "unreadable": .int(2)])]) == .pass)
         #expect(try status(sysID, ["system.worldWritableFolders": .object(["count": .int(1),
