@@ -3,16 +3,19 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
-## Unreleased
+## 0.5.1
 
-- Posture: five new checks, so `posture.core` has 39 (36 mapped to mSCP): extra APFS volumes on internal disks
-  (CIS 5.3.1) and APFS volumes on external disks (5.3.2) are encrypted, and home folders are private to their owner,
-  mode 700 or 711 (5.1.1), the screen saver starts within 15 minutes, not Never (2.11.1), and no app in /Applications is
-  world-writable (5.1.5). A home folder at 750, as on many Macs, fails. The new fact `disks.unencryptedVolumes` lists
-  the unencrypted user volumes; system volumes, the startup volume (the FileVault check covers it) and disk images
-  such as Xcode simulator runtimes are left out. `accounts.openHomeFolderCount` counts the home folders others can
-  open, without their names. `screensaver.idleTime` is the current user's screen saver delay, or a profile's. `apps.worldWritable` lists the app
-  bundles anyone may write to.
+- Upgrading: `farrier posture` can report new failures on a Mac that passed before, most often the home folder
+  check (a home folder at mode 750 fails) and the screen saver check (Never fails). Each check's guidance says how to
+  fix the setting.
+- Posture: five new checks from mSCP's CIS Level 1 rules, so `posture.core` has 39 (36 mapped to mSCP): extra APFS
+  volumes on internal disks (CIS 5.3.1) and APFS volumes on external disks (5.3.2) are encrypted; home folders are
+  private to their owner, mode 700 or 711 (5.1.1); the screen saver starts within 15 minutes, not Never (2.11.1); and
+  no app in /Applications is world-writable (5.1.5).
+- Facts: `disks.unencryptedVolumes` lists unencrypted user volumes, leaving out system volumes, the startup volume
+  (the FileVault check covers it) and disk images such as Xcode simulator runtimes. `accounts.openHomeFolderCount`
+  counts the home folders others can open, without their names. `screensaver.idleTime` is the current user's screen
+  saver delay, or a profile's. `apps.worldWritable` lists the app bundles anyone may write to.
 
 ## 0.5.0
 
