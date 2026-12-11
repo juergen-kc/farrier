@@ -670,3 +670,19 @@ rules:
       mscp: system_settings_screensaver_timeout_enforce
       cis: "2.11.1"
       nist800-53r5: "AC-11, IA-11"
+
+  - id: posture.core.apps-not-world-writable
+    title: No app in /Applications is writable by everyone
+    kind: check
+    severity: medium
+    collect: { fact: apps.worldWritable }
+    expect: { equals: [] }
+    remediation:
+      automatic: false
+      guidance: >
+        Any user or process on the Mac can change an app that everyone may write to, and the next person who opens
+        it runs that code. The finding lists the apps; fix each with `sudo chmod -R o-w "/Applications/<name>.app"`,
+        or reinstall it.
+    mappings:
+      mscp: os_system_wide_applications_configure
+      cis: "5.1.5"

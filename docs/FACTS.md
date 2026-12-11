@@ -32,6 +32,7 @@ Rules of the road:
 | `accounts.passwordHintCount` | `/usr/bin/dscl -plist . -readall /Users RecordName hint` | how many local accounts have a password hint; the hints and names aren't kept |
 | `accounts.guestHomeFolder` | whether `/Users/Guest` exists | `true`, `false`; left out (`unavailable`) when `/Users` doesn't exist |
 | `accounts.openHomeFolderCount` | `/usr/bin/find /Users -mindepth 1 -maxdepth 1 -type d ! ( -perm 700 -o -perm 711 )` | how many folders in /Users other users can open, not counting Shared and Guest; the names aren't kept |
+| `apps.worldWritable` | `/usr/bin/find /Applications -type d -iname *.app -prune -perm -2 -print` | paths of app bundles in /Applications anyone may write to; apps inside other apps aren't checked |
 | `screenlock` | `/usr/sbin/sysadminctl -screenLock status` (the current user) | `{ enabled, delaySeconds }`; `delaySeconds` 0 for "immediate" |
 | `screensaver.idleTime` | `/Library/Managed Preferences/<user>/com.apple.screensaver.plist`, then `/Library/Managed Preferences/com.apple.screensaver.plist`, then `/usr/bin/defaults -currentHost read com.apple.screensaver idleTime` (the current user) | seconds before the screen saver starts, 0 for never; left out when not set anywhere |
 | `smb.guestAccess` | `/usr/sbin/sysadminctl -smbGuestAccess status` | `true` if guests may open SMB shares, also while File Sharing is off |

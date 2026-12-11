@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 38 checks")
+@Suite("posture.core: the 39 checks")
 struct PostureCoreTests {
-    @Test func packHas38ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas39ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 38)
-        #expect(Set(rules.map(\.id)).count == 38)
+        #expect(rules.count == 39)
+        #expect(Set(rules.map(\.id)).count == 39)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 35)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 36)
     }
 
     @Test func parsers() {
@@ -45,6 +45,10 @@ struct PostureCoreTests {
         #expect(Parsers.openHomeFolderCount("/Users/Shared\n") == .int(0))
         #expect(Parsers.openHomeFolderCount("") == .int(0))
         #expect(Parsers.openHomeFolderCount("find: /Users: No such file or directory\n") == nil)
+        #expect(Parsers.worldWritableApps("") == .array([]))
+        #expect(Parsers.worldWritableApps("/Applications/Tool.app\n/Applications/Utilities/Other.app\n")
+                == .array([.string("/Applications/Tool.app"), .string("/Applications/Utilities/Other.app")]))
+        #expect(Parsers.worldWritableApps("find: /Applications: Permission denied\n") == nil)
         #expect(Parsers.bluetoothSharing(CommandResult(status: 0, stdout: "1\n")) == .bool(true))
         #expect(Parsers.bluetoothSharing(CommandResult(status: 0, stdout: "0\n")) == .bool(false))
         #expect(Parsers.bluetoothSharing(CommandResult(status: 1, stdout: "", stderr: "Domain 'com.apple.Bluetooth' not found.\n")) == .bool(false))
@@ -121,6 +125,8 @@ struct PostureCoreTests {
         #expect(try status("posture.core.screensaver-idle-time", ["screensaver.idleTime": .int(1200)]) == .fail)
         #expect(try status("posture.core.screensaver-idle-time", ["screensaver.idleTime": .int(0)]) == .fail)
         #expect(try status("posture.core.screensaver-idle-time", [:]) == .unknown)
+        #expect(try status("posture.core.apps-not-world-writable", ["apps.worldWritable": .array([])]) == .pass)
+        #expect(try status("posture.core.apps-not-world-writable", ["apps.worldWritable": .array([.string("/Applications/Tool.app")])]) == .fail)
     }
 
     @Test func screenSaverIdleTimeProfileFirst() {

@@ -139,6 +139,11 @@ public struct SystemCollectors: Sendable {
                arguments: ["/Users", "-mindepth", "1", "-maxdepth", "1", "-type", "d", "!", "(", "-perm", "700", "-o", "-perm", "711", ")"]) {
             $0.status == 0 ? Parsers.openHomeFolderCount($0.stdout) : nil
         },
+        // Stops at each bundle (-prune): apps inside other apps aren't checked, and the walk takes milliseconds.
+        Source(fact: "apps.worldWritable", executable: "/usr/bin/find",
+               arguments: ["/Applications", "-type", "d", "-iname", "*.app", "-prune", "-perm", "-2", "-print"]) {
+            $0.status == 0 ? Parsers.worldWritableApps($0.stdout) : nil
+        },
         Source(fact: "screenlock", executable: "/usr/sbin/sysadminctl", arguments: ["-screenLock", "status"]) {
             Parsers.screenLock($0.combined)
         },

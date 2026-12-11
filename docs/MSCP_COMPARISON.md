@@ -66,6 +66,7 @@ check reads only `EnableStealthMode`. Farrier checks the firewall separately.
 | external-volumes-encrypted | os_external_apfs_hfs_volumes_encrypted | every APFS and HFS volume that `diskutil list external` shows has FileVault on | APFS user volumes on disks that aren't internal, skipping disk images | No: mSCP counts disk images as external disks and fails them (on a macOS 27.2 Mac with Xcode, both simulator runtimes); Farrier doesn't check HFS volumes |
 | home-folders-private | os_home_folders_secure | no folder in /Users but those whose path contains "Shared" or "Guest" has a mode other than 700 or 711 | the same `find`; only /Users/Shared and /Users/Guest are left out | Yes, but for a home folder whose name contains "Shared" or "Guest", which mSCP skips |
 | screensaver-idle-time | system_settings_screensaver_timeout_enforce | `idleTime` read through `NSUserDefaults` is at most the ODV (CIS: 900, mSCP: 1200) | the same key (profile first, then the user's ByHost value), between 1 and 900 | No for 0: `idleTime` 0 means Never, which mSCP's `<=` check passes and Farrier fails |
+| apps-not-world-writable | os_system_wide_applications_configure | no `*.app` folder under /Applications, at any depth, is world-writable | the same, but stopping at each bundle: apps inside other apps aren't checked | Yes for apps in /Applications and its folders; mSCP also checks apps nested in bundles, which takes seconds instead of milliseconds |
 
 Checks with no mSCP counterpart: `unsigned-launch-items`, `scripted-launch-items`, and `update-check`. mSCP dropped
 the automatic update check for macOS 26.
@@ -91,14 +92,13 @@ its guidance says to keep it if it's used.
 
 ## CIS Level 1 rules Farrier doesn't cover
 
-mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 37 of them. Of the other 63, these could be checked on any
+mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 38 of them. Of the other 62, these could be checked on any
 Mac, managed or not, and are candidates for new checks. The fact needed is in brackets.
 
 - 2.3.2.2: time synchronisation on. [`systemsetup -getusingnetworktime` needs root; `timed` state]
 - 5.1.3: Apple Mobile File Integrity on. [`nvram boot-args`]
 - 5.4 / 5.5 / 5.11: sudo timeout, timestamp type and logging. [`sudo -V` as root: helper fact]
-- 5.1.5 / 5.1.6: no world-writable apps in /Applications, no world-writable files in the system folders. [file
-  permissions; the system folders need the helper]
+- 5.1.6: no world-writable files in the system folders. [file permissions; needs the helper]
 
 This list isn't exhaustive. Most of the rest are profile-only preferences (Apple Intelligence, Siri, Safari,
 diagnostics, password policy, login window text), the audit subsystem (section 3), or manual. Those are better left to
