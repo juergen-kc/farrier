@@ -755,3 +755,19 @@ rules:
       mscp: os_sudo_log_enforce
       cis: "5.11"
       nist800-53r5: "AC-6(9)"
+
+  - id: posture.core.system-folders-not-world-writable
+    title: No folder in /System on the data volume is writable by everyone
+    kind: check
+    severity: medium
+    collect: { fact: system.worldWritableFolders }   # found by the helper, as root
+    expect: { path: count, equals: 0 }
+    remediation:
+      automatic: false
+      guidance: >
+        Any user or process can add or replace files in a folder that everyone may write to, and the system reads
+        these folders. The finding lists them (macOS's own asset `locks` and `downloadDir` folders are left out). Fix
+        each with `sudo chmod -R o-w "<folder>"`; if an app recreates one, ask its vendor.
+    mappings:
+      mscp: os_world_writable_system_folder_configure
+      cis: "5.1.6"

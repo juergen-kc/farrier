@@ -73,6 +73,8 @@
   - `sudo.settings` runs `sudo -V` as root, which prints the sudoers settings, and returns three values from it:
     the timeout, the timestamp type and whether allowed commands are logged. An output it doesn't recognise is
     reported by exit status only, with none of the text.
+  - `system.worldWritableFolders` searches one fixed folder, `/System/Volumes/Data/System`, as root and returns
+    folder paths and counts, never file contents.
 - The helper has a fixed verb set. Payloads are typed and versioned, and unknown fields are rejected.
 - The helper **re-derives** everything. It re-matches each item against the rule's allowed roots, resolves
   paths with `O_NOFOLLOW`, checks the owner, refuses hard-linked files with a link count above 1, and

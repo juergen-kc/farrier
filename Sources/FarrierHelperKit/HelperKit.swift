@@ -49,13 +49,17 @@ public enum PrivilegedFact: String, CaseIterable, Sendable {
     /// sudo's timeout, timestamp type and whether it logs allowed commands (`sudo -V` as root: /etc/sudoers is
     /// readable by root only). Those three values only (`Parsers.sudoSettings`), never sudoers lines.
     case sudoSettings = "sudo.settings"
+    /// World-writable folders in /System/Volumes/Data/System, found as root (`Parsers.worldWritableSystemFolders`):
+    /// a count, the first paths and how many folders couldn't be read. Paths only, never file contents.
+    case systemWorldWritable = "system.worldWritableFolders"
 
     /// Facts the helper can only read with Full Disk Access. Without it they're reported as missing for that
     /// reason (never as an empty value), so rules that use them come out unknown rather than passed.
     public var needsFullDiskAccess: Bool {
         switch self {
         case .tccGrants: return true
-        case .mdmPayloadTypes, .mdmProfiles, .listeningTCP, .fullDiskAccess, .launchdSystemItems, .sudoSettings: return false
+        case .mdmPayloadTypes, .mdmProfiles, .listeningTCP, .fullDiskAccess, .launchdSystemItems, .sudoSettings,
+             .systemWorldWritable: return false
         }
     }
 }

@@ -32,6 +32,7 @@ struct HelperKitTests {
         #expect(PrivilegedFact(rawValue: "mdm.profiles") == .mdmProfiles)
         #expect(PrivilegedFact(rawValue: "tcc.grants") == .tccGrants)
         #expect(PrivilegedFact(rawValue: "sudo.settings") == .sudoSettings)
+        #expect(PrivilegedFact(rawValue: "system.worldWritableFolders") == .systemWorldWritable)
         #expect(PrivilegedFact(rawValue: "/etc/master.passwd") == nil)
         #expect(PrivilegedFact(rawValue: "../mdm.payloadTypes") == nil)
     }

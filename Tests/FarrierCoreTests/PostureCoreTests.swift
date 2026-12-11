@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 43 checks")
+@Suite("posture.core: the 44 checks")
 struct PostureCoreTests {
-    @Test func packHas43ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas44ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 43)
-        #expect(Set(rules.map(\.id)).count == 43)
+        #expect(rules.count == 44)
+        #expect(Set(rules.map(\.id)).count == 44)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 40)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 41)
     }
 
     @Test func parsers() {
@@ -78,6 +78,25 @@ struct PostureCoreTests {
             .replacingOccurrences(of: "timeout: 5.0", with: "timeout: 0.0").replacingOccurrences(of: "record: tty", with: "record: global")
         #expect(Parsers.sudoSettings(hardened) == .object(["timeoutMinutes": .double(0), "timestampType": .string("global"),
                                                            "logAllowed": .bool(false)]))
+        let sys = "/System/Volumes/Data/System"
+        let found = """
+        \(sys)/Library/AssetsV2/locks
+        \(sys)/Library/AssetsV2/locks/com.apple.UnifiedAssetFramework
+        \(sys)/Library/AssetsV2/downloadDir
+        \(sys)/Library/Vendor/blocks
+        \(sys)/Library/Vendor/shared
+        """
+        #expect(Parsers.worldWritableSystemFolders(stdout: found, stderr: "find: \(sys)/Library/Caches/x: Operation not permitted\n")
+                == .object(["count": .int(2), "paths": .array([.string(sys + "/Library/Vendor/blocks"), .string(sys + "/Library/Vendor/shared")]),
+                            "unreadable": .int(1)]))
+        #expect(Parsers.worldWritableSystemFolders(stdout: "", stderr: "")
+                == .object(["count": .int(0), "paths": .array([]), "unreadable": .int(0)]))
+        #expect(Parsers.worldWritableSystemFolders(stdout: "", stderr: "find: \(sys): No such file or directory\n") == nil)
+        #expect(Parsers.worldWritableSystemFolders(stdout: "/tmp\n", stderr: "") == nil)
+        let many = (0..<60).map { "\(sys)/d\($0)" }.joined(separator: "\n")
+        let capped = Parsers.worldWritableSystemFolders(stdout: many, stderr: "")?.object
+        #expect(capped?["count"] == .int(60))
+        #expect(capped?["paths"]?.array?.count == 50)
         // Not root: only the version lines.
         #expect(Parsers.sudoSettings("Sudo version 1.9.17p2\nSudoers policy plugin version 1.9.17p2\n") == nil)
         let pmset = """
@@ -144,6 +163,11 @@ struct PostureCoreTests {
         #expect(try status("posture.core.sudo-per-terminal", sudo(5, "ppid", true)) == .fail)
         #expect(try status("posture.core.sudo-logs-commands", sudo(5, "tty", true)) == .pass)
         #expect(try status("posture.core.sudo-logs-commands", sudo(5, "tty", false)) == .fail)
+        let sysID = "posture.core.system-folders-not-world-writable"
+        #expect(try status(sysID, ["system.worldWritableFolders": .object(["count": .int(0), "paths": .array([]), "unreadable": .int(2)])]) == .pass)
+        #expect(try status(sysID, ["system.worldWritableFolders": .object(["count": .int(1),
+            "paths": .array([.string("/System/Volumes/Data/System/Library/X")]), "unreadable": .int(0)])]) == .fail)
+        #expect(try status(sysID, [:]) == .unknown)
         for id in ["sudo-timeout-zero", "sudo-per-terminal", "sudo-logs-commands"] {
             #expect(try status("posture.core." + id, [:]) == .unknown)   // no helper
         }
