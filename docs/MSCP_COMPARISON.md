@@ -66,6 +66,7 @@ check reads only `EnableStealthMode`. Farrier checks the firewall separately.
 | external-volumes-encrypted | os_external_apfs_hfs_volumes_encrypted | every APFS and HFS volume that `diskutil list external` shows has FileVault on | APFS user volumes on disks that aren't internal, skipping disk images | No: mSCP counts disk images as external disks and fails them (on a macOS 27.2 Mac with Xcode, both simulator runtimes); Farrier doesn't check HFS volumes |
 | home-folders-private | os_home_folders_secure | no folder in /Users but those whose path contains "Shared" or "Guest" has a mode other than 700 or 711 | the same `find`; only /Users/Shared and /Users/Guest are left out | Yes, but for a home folder whose name contains "Shared" or "Guest", which mSCP skips |
 | screensaver-idle-time | system_settings_screensaver_timeout_enforce | `idleTime` read through `NSUserDefaults` is at most the ODV (CIS: 900, mSCP: 1200) | the same key (profile first, then the user's ByHost value), between 1 and 900 | No for 0: `idleTime` 0 means Never, which mSCP's `<=` check passes and Farrier fails |
+| amfi-on | os_mobile_file_integrity_enable | `nvram -p` doesn't contain `amfi_get_out_of_my_way=1` | `nvram boot-args` has no `amfi_get_out_of_my_way` argument set to anything but 0 | Mostly; Farrier also fails other values (`=0x1`) and the bare flag, which mSCP's exact match passes |
 | time-sync-on | os_time_server_enabled | `launchctl print system` lists `com.apple.timed` | `launchctl print system/com.apple.timed` succeeds | Yes |
 | sudo-timeout-zero | os_sudo_timeout_configure | `sudo -V` as root prints "Authentication timestamp timeout: 0.0 minutes" | the same line, read by the helper; the timeout is 0 | Yes |
 | sudo-per-terminal | os_sudoers_timestamp_type_configure | `sudo -V` as root: the timestamp record type is `tty` | the same | Yes |
@@ -97,11 +98,6 @@ its guidance says to keep it if it's used.
 
 ## CIS Level 1 rules Farrier doesn't cover
 
-mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 43 of them. Of the other 57, this one could be checked on any
-Mac, managed or not, and is a candidate for a new check. The fact needed is in brackets.
-
-- 5.1.3: Apple Mobile File Integrity on. [`nvram boot-args`]
-
-This list isn't exhaustive. Most of the rest are profile-only preferences (Apple Intelligence, Siri, Safari,
-diagnostics, password policy, login window text), the audit subsystem (section 3), or manual. Those are better left to
-an MDM baseline.
+mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 44 of them. Most of the other 56 are profile-only
+preferences (Apple Intelligence, Siri, Safari, diagnostics, password policy, login window text), the audit subsystem
+(section 3), or manual. Those are better left to an MDM baseline.

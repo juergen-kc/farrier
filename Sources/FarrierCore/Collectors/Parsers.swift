@@ -295,6 +295,24 @@ public enum Parsers {
                         "logAllowed": .bool(text.contains("Log when a command is allowed by sudoers"))])
     }
 
+    /// `nvram boot-args` → whether Apple Mobile File Integrity is on: `false` if a boot argument
+    /// `amfi_get_out_of_my_way` is set to anything but 0 (alone, as a flag, it counts as set). No `boot-args`
+    /// variable ("data was not found") is the default, on; any other failure is unknown.
+    public static func amfiEnabled(_ result: CommandResult) -> FactValue? {
+        guard result.status == 0 else {
+            return result.combined.contains("data was not found") ? .bool(true) : nil
+        }
+        // "boot-args\t<arguments>"
+        guard let tab = result.stdout.firstIndex(of: "\t"), result.stdout[..<tab] == "boot-args" else { return nil }
+        let off = result.stdout[result.stdout.index(after: tab)...].split(whereSeparator: \.isWhitespace).contains { arg in
+            let parts = arg.split(separator: "=", maxSplits: 1)
+            guard parts.first == "amfi_get_out_of_my_way" else { return false }
+            guard parts.count == 2 else { return true }
+            return !["0", "0x0", "0x00"].contains(parts[1].lowercased())
+        }
+        return .bool(!off)
+    }
+
     /// The folder CIS 5.1.6 covers: /System on the data volume, the part of /System that isn't sealed.
     public static let systemFolderRoot = "/System/Volumes/Data/System"
 

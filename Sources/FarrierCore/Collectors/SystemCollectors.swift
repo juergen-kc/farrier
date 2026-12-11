@@ -159,6 +159,10 @@ public struct SystemCollectors: Sendable {
             Parsers.bluetoothSharing($0)
         },
         // The system domain can be read without privileges; loaded is what mSCP checks (timed runs on demand).
+        // Only the verdict is kept, not the boot arguments themselves.
+        Source(fact: "amfi.enabled", executable: "/usr/sbin/nvram", arguments: ["boot-args"]) {
+            Parsers.amfiEnabled($0)
+        },
         Source(fact: "time.syncDaemon", executable: "/bin/launchctl", arguments: ["print", "system/com.apple.timed"]) {
             Parsers.timeSyncDaemon($0)
         },
