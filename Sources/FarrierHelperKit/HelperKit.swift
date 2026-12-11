@@ -46,13 +46,16 @@ public enum PrivilegedFact: String, CaseIterable, Sendable {
     /// `launchd.items` (label, program, script, signature; never the plist itself). Some agents install their plists
     /// readable by root only, which leaves those items unchecked for the CLI (`LaunchItemsCollector.fillUnreadable`).
     case launchdSystemItems = "launchd.systemItems"
+    /// sudo's timeout, timestamp type and whether it logs allowed commands (`sudo -V` as root: /etc/sudoers is
+    /// readable by root only). Those three values only (`Parsers.sudoSettings`), never sudoers lines.
+    case sudoSettings = "sudo.settings"
 
     /// Facts the helper can only read with Full Disk Access. Without it they're reported as missing for that
     /// reason (never as an empty value), so rules that use them come out unknown rather than passed.
     public var needsFullDiskAccess: Bool {
         switch self {
         case .tccGrants: return true
-        case .mdmPayloadTypes, .mdmProfiles, .listeningTCP, .fullDiskAccess, .launchdSystemItems: return false
+        case .mdmPayloadTypes, .mdmProfiles, .listeningTCP, .fullDiskAccess, .launchdSystemItems, .sudoSettings: return false
         }
     }
 }

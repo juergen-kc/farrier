@@ -284,6 +284,17 @@ public enum Parsers {
         return nil
     }
 
+    /// `sudo -V` run as root → `{ timeoutMinutes, timestampType, logAllowed }`. sudoers prints a line for each
+    /// timeout and tuple setting, but a flag only when it's on, so a missing "Log when a command is allowed" line is
+    /// `false`. Without root, sudo prints only its version: no timeout or type line, so unknown (nil).
+    public static func sudoSettings(_ text: String) -> FactValue? {
+        guard let timeout = firstMatch(#"Authentication timestamp timeout: (-?[0-9]+(?:\.[0-9]+)?) minutes"#, in: text)
+                .flatMap(Double.init),
+              let type = firstMatch(#"Type of authentication timestamp record: ([a-z]+)"#, in: text) else { return nil }
+        return .object(["timeoutMinutes": .double(timeout), "timestampType": .string(type),
+                        "logAllowed": .bool(text.contains("Log when a command is allowed by sudoers"))])
+    }
+
     /// Internet Sharing from `/Library/Preferences/SystemConfiguration/com.apple.nat.plist` (`NAT.Enabled`) and the
     /// managed MCX `forceInternetSharingOff`, which wins. No plist (nil) means it was never turned on.
     public static func internetSharing(nat: [String: FactValue]?, mcx: [String: FactValue]?) -> FactValue? {

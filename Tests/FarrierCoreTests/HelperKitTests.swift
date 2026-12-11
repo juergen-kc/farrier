@@ -31,6 +31,7 @@ struct HelperKitTests {
         #expect(PrivilegedFact(rawValue: "helper.fullDiskAccess") == .fullDiskAccess)
         #expect(PrivilegedFact(rawValue: "mdm.profiles") == .mdmProfiles)
         #expect(PrivilegedFact(rawValue: "tcc.grants") == .tccGrants)
+        #expect(PrivilegedFact(rawValue: "sudo.settings") == .sudoSettings)
         #expect(PrivilegedFact(rawValue: "/etc/master.passwd") == nil)
         #expect(PrivilegedFact(rawValue: "../mdm.payloadTypes") == nil)
     }

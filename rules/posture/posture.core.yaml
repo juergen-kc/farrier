@@ -704,3 +704,54 @@ rules:
       mscp: os_time_server_enabled
       cis: "2.3.2.2"
       nist800-53r5: "AU-12(1), SC-45(1)"
+
+  - id: posture.core.sudo-timeout-zero
+    title: sudo asks for the password every time
+    kind: check
+    severity: low
+    collect: { fact: sudo.settings }   # read by the helper: /etc/sudoers is readable by root only
+    expect: { path: timeoutMinutes, equals: 0 }
+    remediation:
+      automatic: false
+      guidance: >
+        While sudo's timeout runs, any process of the same user can run commands as root without the password.
+        Set it to 0 with `sudo visudo -f /etc/sudoers.d/timeout` and the line `Defaults timestamp_timeout=0`, and
+        remove other `timestamp_timeout` settings in /etc/sudoers (`sudo visudo`). visudo checks the syntax before it
+        saves, so a typo can't lock you out of sudo.
+    mappings:
+      mscp: os_sudo_timeout_configure
+      cis: "5.4"
+
+  - id: posture.core.sudo-per-terminal
+    title: sudo asks for the password again in each terminal
+    kind: check
+    severity: low
+    collect: { fact: sudo.settings }
+    expect: { path: timestampType, equals: tty }
+    remediation:
+      automatic: false
+      guidance: >
+        With a `global` or `ppid` timestamp, a password typed in one terminal also unlocks sudo in others, including
+        ones a malicious process opens. `tty`, sudo's default, keeps it to the terminal where it was typed. Remove
+        any `timestamp_type` and `!tty_tickets` settings from /etc/sudoers and /etc/sudoers.d, with `sudo visudo`
+        (or `sudo visudo -f <file>`).
+    mappings:
+      mscp: os_sudoers_timestamp_type_configure
+      cis: "5.5"
+      nist800-53r5: "CM-5(1), IA-11"
+
+  - id: posture.core.sudo-logs-commands
+    title: sudo logs the commands it allows
+    kind: check
+    severity: low
+    collect: { fact: sudo.settings }
+    expect: { path: logAllowed, equals: true }
+    remediation:
+      automatic: false
+      guidance: >
+        sudo's log is the record of who ran what as root. Remove any `Defaults !log_allowed` setting from
+        /etc/sudoers and /etc/sudoers.d, with `sudo visudo` (or `sudo visudo -f <file>`).
+    mappings:
+      mscp: os_sudo_log_enforce
+      cis: "5.11"
+      nist800-53r5: "AC-6(9)"

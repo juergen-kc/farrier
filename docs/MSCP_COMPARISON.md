@@ -67,6 +67,9 @@ check reads only `EnableStealthMode`. Farrier checks the firewall separately.
 | home-folders-private | os_home_folders_secure | no folder in /Users but those whose path contains "Shared" or "Guest" has a mode other than 700 or 711 | the same `find`; only /Users/Shared and /Users/Guest are left out | Yes, but for a home folder whose name contains "Shared" or "Guest", which mSCP skips |
 | screensaver-idle-time | system_settings_screensaver_timeout_enforce | `idleTime` read through `NSUserDefaults` is at most the ODV (CIS: 900, mSCP: 1200) | the same key (profile first, then the user's ByHost value), between 1 and 900 | No for 0: `idleTime` 0 means Never, which mSCP's `<=` check passes and Farrier fails |
 | time-sync-on | os_time_server_enabled | `launchctl print system` lists `com.apple.timed` | `launchctl print system/com.apple.timed` succeeds | Yes |
+| sudo-timeout-zero | os_sudo_timeout_configure | `sudo -V` as root prints "Authentication timestamp timeout: 0.0 minutes" | the same line, read by the helper; the timeout is 0 | Yes |
+| sudo-per-terminal | os_sudoers_timestamp_type_configure | `sudo -V` as root: the timestamp record type is `tty` | the same | Yes |
+| sudo-logs-commands | os_sudo_log_enforce | `sudo -V` as root prints "Log when a command is allowed by sudoers" | the same | Yes |
 | apps-not-world-writable | os_system_wide_applications_configure | no `*.app` folder under /Applications, at any depth, is world-writable | the same, but stopping at each bundle: apps inside other apps aren't checked | Yes for apps in /Applications and its folders; mSCP also checks apps nested in bundles, which takes seconds instead of milliseconds |
 
 Checks with no mSCP counterpart: `unsigned-launch-items`, `scripted-launch-items`, and `update-check`. mSCP dropped
@@ -93,11 +96,10 @@ its guidance says to keep it if it's used.
 
 ## CIS Level 1 rules Farrier doesn't cover
 
-mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 39 of them. Of the other 61, these could be checked on any
+mSCP tags 100 rules `cis_lvl1` for macOS 26. Farrier maps 42 of them. Of the other 58, these could be checked on any
 Mac, managed or not, and are candidates for new checks. The fact needed is in brackets.
 
 - 5.1.3: Apple Mobile File Integrity on. [`nvram boot-args`]
-- 5.4 / 5.5 / 5.11: sudo timeout, timestamp type and logging. [`sudo -V` as root: helper fact]
 - 5.1.6: no world-writable files in the system folders. [file permissions; needs the helper]
 
 This list isn't exhaustive. Most of the rest are profile-only preferences (Apple Intelligence, Siri, Safari,

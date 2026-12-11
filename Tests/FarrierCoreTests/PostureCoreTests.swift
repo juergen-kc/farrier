@@ -14,15 +14,15 @@ private func status(_ id: String, _ facts: [String: FactValue]) throws -> Findin
 
 private func plist(_ d: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0) }
 
-@Suite("posture.core: the 40 checks")
+@Suite("posture.core: the 43 checks")
 struct PostureCoreTests {
-    @Test func packHas40ChecksWithGuidanceAndMappings() throws {
+    @Test func packHas43ChecksWithGuidanceAndMappings() throws {
         let rules = try packs().flatMap(\.rules).compactMap { r -> CheckRule? in if case .check(let c) = r { return c } else { return nil } }
-        #expect(rules.count == 40)
-        #expect(Set(rules.map(\.id)).count == 40)
+        #expect(rules.count == 43)
+        #expect(Set(rules.map(\.id)).count == 43)
         // Every rule either fixes itself or tells the user how.
         for r in rules { #expect(r.remediation.automatic || r.remediation.guidance?.isEmpty == false, "\(r.id)") }
-        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 37)
+        #expect(rules.filter { $0.mappings["mscp"] != nil }.count >= 40)
     }
 
     @Test func parsers() {
@@ -59,6 +59,27 @@ struct PostureCoreTests {
         #expect(Parsers.timeSyncDaemon(CommandResult(status: 113, stdout: "", stderr:
             "Bad request.\nCould not find service \"com.apple.timed\" in domain for system\n")) == .bool(false))
         #expect(Parsers.timeSyncDaemon(CommandResult(status: 1, stdout: "", stderr: "Operation not permitted\n")) == nil)
+        let sudoRoot = """
+        Sudo version 1.9.17p2
+        Sudoers policy plugin version 1.9.17p2
+        Sudoers file grammar version 50
+        Sudoers path: /etc/sudoers
+        Authentication methods: 'pam'
+        Syslog facility if syslog is being used for logging: authpriv
+        Log when a command is allowed by sudoers
+        Log when a command is denied by sudoers
+        Authentication timestamp timeout: 5.0 minutes
+        Password prompt timeout: 0.0 minutes
+        Type of authentication timestamp record: tty
+        """
+        #expect(Parsers.sudoSettings(sudoRoot) == .object(["timeoutMinutes": .double(5), "timestampType": .string("tty"),
+                                                           "logAllowed": .bool(true)]))
+        let hardened = sudoRoot.replacingOccurrences(of: "Log when a command is allowed by sudoers\n", with: "")
+            .replacingOccurrences(of: "timeout: 5.0", with: "timeout: 0.0").replacingOccurrences(of: "record: tty", with: "record: global")
+        #expect(Parsers.sudoSettings(hardened) == .object(["timeoutMinutes": .double(0), "timestampType": .string("global"),
+                                                           "logAllowed": .bool(false)]))
+        // Not root: only the version lines.
+        #expect(Parsers.sudoSettings("Sudo version 1.9.17p2\nSudoers policy plugin version 1.9.17p2\n") == nil)
         let pmset = """
         Battery Power:
          Sleep On Power Button 1
@@ -113,6 +134,19 @@ struct PostureCoreTests {
         #expect(try status("posture.core.time-sync-on", ["time.syncDaemon": .bool(true)]) == .pass)
         #expect(try status("posture.core.time-sync-on", ["time.syncDaemon": .bool(false)]) == .fail)
         #expect(try status("posture.core.time-sync-on", [:]) == .unknown)
+        let sudo = { (timeout: Double, type: String, log: Bool) -> [String: FactValue] in
+            ["sudo.settings": .object(["timeoutMinutes": .double(timeout), "timestampType": .string(type), "logAllowed": .bool(log)])]
+        }
+        #expect(try status("posture.core.sudo-timeout-zero", sudo(0, "tty", true)) == .pass)
+        #expect(try status("posture.core.sudo-timeout-zero", sudo(5, "tty", true)) == .fail)
+        #expect(try status("posture.core.sudo-timeout-zero", sudo(-1, "tty", true)) == .fail)   // never expires
+        #expect(try status("posture.core.sudo-per-terminal", sudo(5, "tty", true)) == .pass)
+        #expect(try status("posture.core.sudo-per-terminal", sudo(5, "ppid", true)) == .fail)
+        #expect(try status("posture.core.sudo-logs-commands", sudo(5, "tty", true)) == .pass)
+        #expect(try status("posture.core.sudo-logs-commands", sudo(5, "tty", false)) == .fail)
+        for id in ["sudo-timeout-zero", "sudo-per-terminal", "sudo-logs-commands"] {
+            #expect(try status("posture.core." + id, [:]) == .unknown)   // no helper
+        }
         #expect(try status("posture.core.power-nap-off", ["power.settings": .object(["powernap": .bool(false)])]) == .pass)
         #expect(try status("posture.core.power-nap-off", ["power.settings": .object(["powernap": .bool(true)])]) == .fail)
         #expect(try status("posture.core.wake-for-network-off", ["power.settings": .object([:])]) == .pass)

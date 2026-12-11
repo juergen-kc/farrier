@@ -383,6 +383,14 @@ enum PrivilegedFacts {
             let collector = LaunchItemsCollector(home: home, locations: LaunchItemsCollector.systemLocations)
             let (value, note) = collector.collect()
             return (value, value == nil ? (note.detail ?? note.status.rawValue) : nil)
+        case .sudoSettings:
+            guard let result = ProcessRunner().run("/usr/bin/sudo", ["-V"], timeout: 10) else {
+                return (nil, "/usr/bin/sudo not found")
+            }
+            if result.timedOut { return (nil, "sudo -V timed out") }
+            if let value = Parsers.sudoSettings(result.stdout) { return (value, nil) }
+            // No snippet, unlike the other facts: as root, sudo -V prints the sudoers settings themselves.
+            return (nil, "unrecognised sudo -V output (exit \(result.status))")
         }
     }
 
