@@ -146,9 +146,12 @@ Done:
       no account password hints; no leftover Guest home folder; SMB guest access, Internet Sharing and Bluetooth Sharing off; Power Nap and Wake for network access off; internal and external APFS volumes encrypted; home folders private; screen saver within 15 minutes; no world-writable apps; the time synchronisation daemon loaded; sudo asks for the password every time and in each terminal, and logs what it allows; no world-writable folders in /System on the data volume; Apple Mobile File Integrity on. New T0 facts: `sip.authenticatedRoot`,
       `accounts.rootEnabled`, `screenlock`, `loginwindow.prefs`, `accounts.passwordHintCount`,
       `accounts.guestHomeFolder`, `smb.guestAccess`, `sharing.internet`, `sharing.bluetooth`, `power.settings`, `disks.unencryptedVolumes`, `accounts.openHomeFolderCount`, `screensaver.idleTime`, `apps.worldWritable`, `time.syncDaemon`, `amfi.enabled`; and the helper's `sudo.settings` and `system.worldWritableFolders`. **Validated** on a GitHub
-      macOS runner and the macOS 27.2.1 VM: all four facts collected; on the VM 15 pass, 7 fail (FileVault, the
-      Parallels jobs, screen lock at 300 s, stealth mode, the three remote-access services) and 3 are unknown
-      because macOS leaves those settings unset by default.
+      macOS runner and the macOS 27.2.1 VM. The first 25 checks on the VM: 15 pass, 7 fail (FileVault, the Parallels
+      jobs, screen lock at 300 s, stealth mode, the three remote-access services) and 3 are unknown because macOS
+      leaves those settings unset by default. The latest four facts on the VM (Apple Development build): time sync
+      and AMFI pass; sudo uses a 5-minute timeout per terminal and doesn't log what it allows (per-terminal passes,
+      the timeout and logging checks fail, as on a stock Mac); as root, `find` reports no world-writable folders in
+      /System (2 unreadable), so that check passes.
 
 - [x] MCP resources (`farrier://plan/{id}`, `farrier://journal/recent`, `farrier://journal/helper`) and progress
       notifications for tool calls. **Validated** with Claude Code on the macOS 27.2.1 VM: it read the helper journal

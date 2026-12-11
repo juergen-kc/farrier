@@ -101,8 +101,12 @@ files leaves in place.
 
 **Either way, the signature changes** (Apple Development ↔ Developer ID), and macOS ties two grants to it:
 
-- The background item: `farrier helper status` may say `enabled` while the helper doesn't answer ("the helper didn't
-  answer within 15 s"). Turn Farrier off and on in System Settings → General → Login Items (Background App Activity).
+- The helper's launch constraint: when the helper is registered, launchd pins its signature, including whether it's
+  a development or a Developer ID certificate. After a switch, `farrier helper status` says `enabled` but the helper
+  doesn't answer ("the helper didn't answer within 15 s"), and `sudo launchctl print system/dev.farrier.helper`
+  shows `last exit code = 78: EX_CONFIG` and `needs LWCR update`. Turning Farrier off and on in Login Items doesn't
+  fix this. Run `farrier helper unregister`, then `farrier helper register` (allow Farrier again in Login Items if
+  asked): that creates a new launchd job with a constraint for the current signature.
 - Full Disk Access: run `farrier helper full-disk-access` and grant it again.
 
 The approval key stays (`farrier helper status` shows it), and so do the journals, plans and exceptions. Upgrades
