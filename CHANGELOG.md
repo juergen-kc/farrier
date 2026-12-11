@@ -3,7 +3,7 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
-## Unreleased
+## 0.5.2
 
 - Upgrading: `farrier posture` can report a new failure on a Mac that passed before: the sudo timeout check fails
   unless sudo asks for the password every time. Its guidance says how to set it. The sudo and system folder checks
