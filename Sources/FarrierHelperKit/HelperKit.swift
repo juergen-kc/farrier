@@ -284,3 +284,51 @@ public struct AdapterReply: Codable, Sendable {
     func adapterRequest(adapter: String, op: String, clientVersion: String, reply: @escaping (Data) -> Void)
 }
 #endif
+
+/// What launchd says about the helper's job: `launchctl print system/dev.farrier.helper`, which needs no root.
+/// Read only when the helper doesn't answer, to say why. The approval in Login Items (`sfltool dumpbtm`) would say
+/// more, but reading it needs an admin; launchd's view is enough to tell "can't start" from "started but silent".
+public struct HelperJobState: Equatable, Sendable {
+    /// `spawn failed`, `running`, `exited`, `uninitialized`, …
+    public let jobState: String?
+    /// nil: the job never exited.
+    public let lastExitCode: Int?
+    public let runs: Int?
+    /// launchd's launch constraint for the job no longer matches the helper on disk (`needs LWCR update`).
+    public let needsConstraintUpdate: Bool
+
+    /// nil if the text isn't a `launchctl print` of a job (for example "Could not find service").
+    public static func parse(_ text: String) -> HelperJobState? {
+        func value(_ key: String) -> String? {
+            for line in text.split(separator: "\n") {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.hasPrefix(key + " = ") { return String(trimmed.dropFirst(key.count + 3)) }
+            }
+            return nil
+        }
+        let jobState = value("job state")
+        let runs = value("runs").flatMap { Int($0) }
+        guard jobState != nil || runs != nil else { return nil }
+        // "78: EX_CONFIG", or "(never exited)".
+        let lastExit = value("last exit code").flatMap { Int($0.prefix { $0 == "-" || $0.isNumber }) }
+        let properties = value("properties") ?? ""
+        return HelperJobState(jobState: jobState, lastExitCode: lastExit, runs: runs,
+                              needsConstraintUpdate: properties.contains("needs LWCR update"))
+    }
+
+    /// launchd refuses to start the helper: it exits with EX_CONFIG (78) before the helper runs. Seen after switching
+    /// between a development build and a release, and when the background item isn't allowed in Login Items.
+    public var launchRefused: Bool {
+        lastExitCode == 78 && (jobState == "spawn failed" || needsConstraintUpdate)
+    }
+
+    /// A specific reason for a helper that doesn't answer, or nil to fall back to the general hint.
+    public var diagnosis: String? {
+        guard launchRefused else { return nil }
+        return "launchd refuses to start the helper (exit 78\(needsConstraintUpdate ? ", its launch constraint is out of date" : "")"
+            + "\(runs.map { ", \($0) tries" } ?? "")). Either Farrier isn't allowed in the background, or the helper's "
+            + "registration still expects a build signed differently. Run `farrier helper unregister` and "
+            + "`farrier helper register`, make sure Farrier is on in System Settings → General → Login Items & "
+            + "Extensions (Allow in the Background), then run `farrier helper status` again"
+    }
+}

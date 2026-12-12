@@ -204,11 +204,22 @@ public enum HelperClient {
     /// even though SMAppService still reports it as enabled. Without a limit the call would wait forever.
     public static let helloTimeout: TimeInterval = 15
 
+    /// launchd's view of the helper's job, read without root; nil if launchd doesn't know it or the output is unexpected.
+    public static func jobState() -> HelperJobState? {
+        guard let r = ProcessRunner().run("/bin/launchctl", ["print", "system/\(HelperConstants.machService)"], timeout: 5),
+              r.status == 0, !r.timedOut
+        else { return nil }
+        return HelperJobState.parse(r.stdout)
+    }
+
     public static func hello(timeout: TimeInterval? = helloTimeout) throws -> HelperInfo {
         let data: Data
         do {
             data = try call(timeout: timeout) { h, r in h.hello(clientVersion: HelperConstants.handshakeVersion, reply: r) }
         } catch HelperUnavailable.connection(let reason) where reason.hasPrefix("no reply within") {
+            if let diagnosis = jobState()?.diagnosis {
+                throw HelperUnavailable.connection("the helper didn't answer within \(Int(timeout ?? 0)) s: \(diagnosis)")
+            }
             throw HelperUnavailable.connection("the helper didn't answer within \(Int(timeout ?? 0)) s. If Farrier was just "
                 + "installed or updated, macOS may need it approved again: turn Farrier off and on in System Settings → "
                 + "General → Login Items (Background App Activity), then run `farrier helper status`")
