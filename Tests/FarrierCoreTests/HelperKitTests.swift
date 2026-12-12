@@ -57,3 +57,62 @@ struct HelperKitTests {
         #expect(HelperWire.decode(PrivilegedReply.self, HelperWire.encode(missing))?.needsFullDiskAccess == true)
     }
 }
+
+/// `launchctl print system/dev.farrier.helper`, trimmed, as seen on the macOS 27.2.1 VM.
+@Suite("Helper kit: launchd's view of the helper")
+struct HelperJobStateTests {
+    static let refused = """
+    system/dev.farrier.helper = {
+    \tactive count = 0
+    \tpath = (submitted by smd.98)
+    \tstate = spawn scheduled
+    \tprogram identifier = Contents/MacOS/farrier-helper (mode: 2)
+    \tstderr path = /Library/Logs/farrier-helper.log
+    \truns = 42
+    \tlast exit code = 78: EX_CONFIG
+    \tendpoints = {
+    \t\t"dev.farrier.helper" = {
+    \t\t\tstate = active
+    \t\t}
+    \t}
+    \tjetsamproperties category = daemon
+    \tjob state = spawn failed
+    \tproperties = partial import | resolve program | needs LWCR update | has LWCR
+    }
+    """
+
+    static let fresh = """
+    system/dev.farrier.helper = {
+    \tstate = not running
+    \truns = 0
+    \tlast exit code = (never exited)
+    \tjetsamproperties category = daemon
+    \tjob state = uninitialized
+    \tproperties = partial import | resolve program | has LWCR
+    }
+    """
+
+    @Test func launchRefusedAfterASignatureSwitch() throws {
+        let s = try #require(HelperJobState.parse(Self.refused))
+        #expect(s == HelperJobState(jobState: "spawn failed", lastExitCode: 78, runs: 42, needsConstraintUpdate: true))
+        #expect(s.launchRefused)
+        let d = try #require(s.diagnosis)
+        #expect(d.contains("exit 78, its launch constraint is out of date, 42 tries"))
+        #expect(d.contains("farrier helper unregister"))
+        #expect(d.contains("Allow in the Background"))
+    }
+
+    @Test func aFreshOrHealthyJobHasNoDiagnosis() throws {
+        let fresh = try #require(HelperJobState.parse(Self.fresh))
+        #expect(fresh == HelperJobState(jobState: "uninitialized", lastExitCode: nil, runs: 0, needsConstraintUpdate: false))
+        #expect(fresh.diagnosis == nil)
+        // The helper's own failure (exit 1) isn't launchd refusing it: the general hint stays.
+        let crashed = try #require(HelperJobState.parse("\truns = 3\n\tlast exit code = 1\n\tjob state = exited\n"))
+        #expect(!crashed.launchRefused)
+    }
+
+    @Test func otherOutputIsNotAJob() {
+        #expect(HelperJobState.parse("Bad request.\nCould not find service \"dev.farrier.helper\" in domain for system") == nil)
+        #expect(HelperJobState.parse("") == nil)
+    }
+}
