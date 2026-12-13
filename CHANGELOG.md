@@ -10,6 +10,11 @@ schemas and file formats. Each section below is the text of its GitHub release.
   when Farrier isn't allowed in the background), it says so and gives the fix: unregister and register the helper,
   and turn Farrier on under Login Items. Otherwise the general hint stays.
 
+- Inventory: login items and background tasks, as System Settings → General → Login Items & Extensions lists
+  them, including apps' embedded jobs that the launch-item scan can't see. New helper fact `launchd.btm`, read with
+  `sfltool dumpbtm` as root: the system-wide items and the caller's own (never other users'), each with its name,
+  type, developer and team ID, whether it's on, allowed and managed by MDM, and its paths.
+
 ## 0.5.2
 
 - Upgrading: `farrier posture` can report a new failure on a Mac that passed before: the sudo timeout check fails

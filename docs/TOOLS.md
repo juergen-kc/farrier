@@ -31,7 +31,7 @@ with on-device approval for T3 and T4.
 
 | Tool | Tier | Description |
 |---|---|---|
-| `inventory` | T0/T1 | List installed apps and launch agents/daemons with signing and notarization status, system extensions, profiles, TCC grants, admins and listening ports; each section counts what needs a look (`flagged`). Arguments: `sections`, `flaggedOnly`. Login items and background tasks: planned (helper, Background Task Management). |
+| `inventory` | T0/T1 | List installed apps and launch agents/daemons with signing and notarization status, system extensions, profiles, TCC grants, admins and listening ports; each section counts what needs a look (`flagged`). Arguments: `sections`, `flaggedOnly`. Login items and background tasks (`loginItems`, from the helper's `launchd.btm`): listed with their state, never flagged. |
 | `snapshot_create` | T0 (writes local state) | Implemented. Save a snapshot: the inventory sections and every other collected fact (OS version, FileVault, SIP, Gatekeeper, firewall, update settings, MDM enrollment, …), with what couldn't be read. Argument `label`. The 50 newest are kept, 0600. |
 | `snapshot_list` | T0 | Implemented. The saved snapshots, newest first, with item counts per section. |
 | `snapshot_diff` | T0 | Implemented. Diff two snapshots, or one against now (default: latest against now): per section, items added, removed and changed (with the fields that differ, as dotted paths such as `signature.teamID`); settings facts that changed. Items are matched by a stable key (bundle id and path, launchd scope and label, identifier, service and client). A section or fact unreadable in either snapshot is reported as not compared, never as removed. |

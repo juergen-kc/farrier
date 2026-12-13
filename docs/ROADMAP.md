@@ -137,8 +137,9 @@ Done:
       certificates are told apart from Developer ID. **Validated** on a GitHub macOS runner (23 apps; the flags match
       `spctl` exactly) and on the macOS 27.2.1 VM (14 apps: the Apple Development–signed Farrier builds, Chrome's ad
       hoc web-app shims and an invalid URL handler flagged; Parallels' launch jobs flagged; admins and ports listed;
-      privacy grants pointing to Full Disk Access). Still open: login items and background tasks (helper,
-      `sfltool dumpbtm`)
+      privacy grants pointing to Full Disk Access). Login items and background tasks come from the helper's
+      `launchd.btm` (`sfltool dumpbtm`; the system-wide items and the caller's own): parsed against a real dump
+      from the VM, not yet collected through the helper there.
 
 - [x] `posture.core`: 45 checks (42 with mSCP mappings). Added: update check, download, macOS and App Store updates;
       the sealed system volume; the root account; guest account, automatic login, password hints; screen lock within

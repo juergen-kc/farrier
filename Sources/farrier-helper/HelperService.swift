@@ -400,6 +400,16 @@ enum PrivilegedFacts {
             // find exits 1 when it couldn't read some folders; the parser counts those from stderr.
             if let value = Parsers.worldWritableSystemFolders(stdout: result.stdout, stderr: result.stderr) { return (value, nil) }
             return (nil, "unrecognised find output (exit \(result.status))")
+        case .backgroundItems:
+            // The caller's section only (plus the system-wide ones): other users' items name their home folders.
+            let uid = Int(NSXPCConnection.current()?.effectiveUserIdentifier ?? 0)
+            guard let result = ProcessRunner().run("/usr/bin/sfltool", ["dumpbtm"], timeout: 30) else {
+                return (nil, "/usr/bin/sfltool not found")
+            }
+            if result.timedOut { return (nil, "sfltool dumpbtm timed out") }
+            if let value = BackgroundItems.parse(result.stdout, uid: uid) { return (value, nil) }
+            // No snippet: the dump lists every user's items.
+            return (nil, "unrecognised sfltool dumpbtm output (exit \(result.status))")
         }
     }
 

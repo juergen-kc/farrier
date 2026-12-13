@@ -126,7 +126,16 @@ struct InventoryTests {
         #expect(section("admins")?.flagged == 0)
         #expect(section("privacyGrants")?.available == false)
         #expect(section("privacyGrants")?.note == FullDiskAccess.missingHint)
-        #expect(section("loginItems")?.note?.contains("Background Task Management") == true)
+        #expect(section("loginItems")?.note == "not collected (needs the helper)")
+        // Background items are listed, never flagged: their code is checked under apps and launch items.
+        let helper: FactValue = .object(["name": .string("farrier-helper"), "type": .string("daemon"), "scope": .string("system"),
+                                         "teamID": .string("E89Q3796E9"), "enabled": .bool(true), "allowed": .bool(false),
+                                         "url": .string("/Applications/Farrier.app/Contents/Library/LaunchDaemons/dev.farrier.helper.plist")])
+        #expect(!Inventory.needsALook(helper))
+        #expect(Inventory.describe(helper, section: "loginItems")
+                == "farrier-helper [daemon, system] — team E89Q3796E9 — on, not allowed — /Applications/Farrier.app/Contents/Library/LaunchDaemons/dev.farrier.helper.plist")
+        let withBTM = Inventory.build(facts: ["launchd.btm": .array([helper])], notes: [], only: ["loginItems"])
+        #expect(withBTM.sections.first?.items.count == 1)
         #expect(Inventory.describe(facts["apps.installed"]!.array![1], section: "apps") == "X — Unnotarized Developer ID, team 4C6364ACXT")
         #expect(Inventory.describe(.string("root"), section: "admins") == "root")
         let dev = CodeSignatureInfo(valid: true, notarized: false, teamID: "E89Q3796E9", developerID: false)
