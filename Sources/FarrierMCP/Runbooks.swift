@@ -41,8 +41,9 @@ public enum Runbooks {
             running, an approval key enrolled and matching this account, and Full Disk Access for Farrier.app. For each \
             thing that's missing, say what it's for and the exact command I run in Terminal, with what happens next: \
             `farrier helper register` (I allow Farrier under System Settings → General → Login Items), `farrier setup` \
-            (an admin password dialog), `farrier helper full-disk-access` (it opens System Settings → Privacy & Security \
-            → Full Disk Access, where I turn Farrier on myself, and waits until I have). You can't do these for me. If \
+            (an admin password dialog), `farrier helper full-disk-access` (it opens System Settings at Privacy & Security, \
+            where I go to Full Disk Access, add Farrier with + and turn on full access myself, not access to chosen \
+            folders, and it waits until I have). You can't do these for me. If \
             everything is in place, say so in one line.
             """
         },

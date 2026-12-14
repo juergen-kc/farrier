@@ -811,8 +811,9 @@ struct Helper: ParsableCommand {
             root helper reads it, and only with Full Disk Access granted to Farrier.app; your terminal or AI client \
             never gets that access. Without it, those checks report "unknown" rather than pass or fail.
 
-            If the access is missing, this opens System Settings → Privacy & Security → Full Disk Access, shows \
-            Farrier.app in the Finder, and waits until you've turned it on.
+            If the access is missing, this opens System Settings at Full Disk Access (from macOS 27.3 only at \
+            Privacy & Security, where you click Full Disk Access yourself), shows Farrier.app in the Finder, and waits until you've \
+            turned it on.
             """
         )
 
@@ -880,9 +881,12 @@ struct Helper: ParsableCommand {
             print("""
 
             To grant it:
-              1. In System Settings → Privacy & Security → Full Disk Access (opening now), click +.
-              2. Choose Farrier.app (\(app); a Finder window shows it), or drag it from the Finder into the list.
-              3. Make sure the switch next to Farrier is on.
+              1. System Settings opens at Full Disk Access, or only at Privacy & Security from macOS 27.3.
+                 If you aren't in the Full Disk Access list yet, click Full Disk Access.
+              2. Click + and choose Farrier.app (\(app); a Finder window shows it).
+              3. If macOS offers to limit access to some folders, choose full access instead, and confirm its
+                 warnings: Farrier's checks need Full Disk Access, and a folder grant doesn't count.
+              4. Make sure the switch next to Farrier is on.
 
             Only Farrier's root helper uses this access; the terminal or AI client running farrier doesn't get it.
             Waiting up to \(timeout) s (Ctrl-C to stop; run this again later to check)…

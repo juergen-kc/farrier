@@ -109,7 +109,9 @@ caller is in the console session. Otherwise `farrier facts` lists them as `unava
 **Full Disk Access.** Granted to `Farrier.app`, it covers only the helper (never the terminal or AI client that runs
 `farrier`). Without it, facts that need it are `unavailable` with "Farrier.app doesn't have Full Disk Access", not
 empty, so rules that use them come out **unknown**. `farrier helper full-disk-access` checks the grant, opens System
-Settings → Privacy & Security → Full Disk Access, shows `Farrier.app` in the Finder and waits until the grant is on;
+Settings → Privacy & Security → Full Disk Access (from macOS 27.3 the link reportedly stops at Privacy & Security, so
+the instructions say to click Full Disk Access, and to choose full access, since a folder grant doesn't cover
+`TCC.db`), shows `Farrier.app` in the Finder and waits until the grant is on;
 `farrier helper status` and the MCP `farrier_status` tool show it too. Per-user grants (camera, microphone, …) are
 in each user's own `TCC.db` and aren't collected yet.
 
