@@ -162,7 +162,7 @@ public enum Inventory {
         ("privacyGrants", "Privacy grants (Full Disk Access, Accessibility, Screen Recording, …)", "tcc.grants"),
         ("admins", "Administrators", InventoryCollector.admins),
         ("listeningPorts", "Listening TCP ports", "network.listeningTCP"),
-        ("loginItems", "Login items and background tasks", "launchd.btm"),
+        ("loginItems", "Login items and background tasks", BackgroundItems.fact),
     ]
 
     public static var sectionIDs: [String] { sections.map(\.id) }
@@ -175,7 +175,7 @@ public enum Inventory {
         for s in sections where only?.contains(s.id) ?? true {
             guard let value = facts[s.fact] else {
                 let reason = notes.first { $0.fact == s.fact }.map { n in n.detail ?? n.status.rawValue }
-                    ?? (s.id == "loginItems" ? "not collected yet (needs the helper's Background Task Management read)" : "not collected")
+                    ?? (s.id == "loginItems" ? "not collected (needs the helper)" : "not collected")
                 out.append(InventorySection(id: s.id, title: s.title, available: false, note: reason, items: [], flagged: 0))
                 continue
             }
@@ -241,6 +241,18 @@ public enum Inventory {
             return line
         case "privacyGrants":
             return "\(s("service") ?? "?"): \(s("client") ?? "?")"
+        case "loginItems":
+            var line = "\(s("name") ?? s("identifier") ?? "?") [\(s("type") ?? "?"), \(s("scope") ?? "?")]"
+            var who: [String] = []
+            if let d = s("developer") { who.append(d) }
+            if let t = s("teamID") { who.append("team \(t)") }
+            if !who.isEmpty { line += " — " + who.joined(separator: ", ") }
+            var state = [o["enabled"] == .bool(true) ? "on" : "off"]
+            if o["allowed"] == .bool(false) { state.append("not allowed") }
+            if o["managed"] == .bool(true) { state.append("managed") }
+            line += " — " + state.joined(separator: ", ")
+            if let url = s("url") { line += " — \(url)" }
+            return line
         default:
             return item.description
         }

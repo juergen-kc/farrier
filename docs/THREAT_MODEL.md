@@ -75,6 +75,10 @@
     reported by exit status only, with none of the text.
   - `system.worldWritableFolders` searches one fixed folder, `/System/Volumes/Data/System`, as root and returns
     folder paths and counts, never file contents.
+  - `launchd.btm` runs `sfltool dumpbtm` as root. The dump lists every user's login items, so the helper keeps only
+    the system-wide sections and the caller's own (by the connection's user ID), and returns per item its name, type,
+    developer, team ID, state (enabled, allowed, managed), identifiers and paths. UUIDs, generations and last-use
+    times are dropped, and an output it doesn't recognise is reported by exit status only.
 - The helper has a fixed verb set. Payloads are typed and versioned, and unknown fields are rejected.
 - The helper **re-derives** everything. It re-matches each item against the rule's allowed roots, resolves
   paths with `O_NOFOLLOW`, checks the owner, refuses hard-linked files with a link count above 1, and

@@ -2,8 +2,8 @@ import Foundation
 
 /// `launchd.items`: the launch daemons and agents outside /System, each with the program it runs and that
 /// program's signature. Tier T0: these folders and their plists are world-readable by convention, and code-signature
-/// checks need no privileges. Apps' embedded launchd jobs (SMAppService, `BundleProgram`) aren't in these folders
-/// and need the Background Task Management database (T1, later).
+/// checks need no privileges. Apps' embedded launchd jobs (SMAppService, `BundleProgram`) aren't in these folders;
+/// the Background Task Management database lists them (`launchd.btm`, `BackgroundItems`).
 public struct LaunchItemsCollector: Sendable {
     public struct Location: Sendable, Equatable {
         public let path: String

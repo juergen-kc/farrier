@@ -98,10 +98,20 @@ public enum HelperClient {
     public static func register() -> (status: String, message: String?) {
         guard isInAppBundle else { return (status, HelperUnavailable.notInAppBundle.description) }
         var message: String?
-        do { try service.register() } catch { message = "\(error)" }
+        var refused = false
+        do { try service.register() } catch {
+            message = "\(error)"
+            // EPERM: the background-items record says the user turned Farrier off (which `unregister` also does).
+            // Only System Settings can turn it back on; `register` can't.
+            refused = (error as NSError).code == Int(EPERM) && service.status == .notRegistered
+        }
         if service.status == .requiresApproval {
             SMAppService.openSystemSettingsLoginItems()
             message = "approve Farrier under System Settings → General → Login Items (Background App Activity), then run `farrier helper status`"
+        } else if refused {
+            SMAppService.openSystemSettingsLoginItems()
+            message = "macOS refused: Farrier is turned off under System Settings → General → Login Items & Extensions "
+                + "(Allow in the Background). Turn it on there, then run `farrier helper register` again"
         }
         return (status, message)
     }

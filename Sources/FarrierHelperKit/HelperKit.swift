@@ -52,6 +52,10 @@ public enum PrivilegedFact: String, CaseIterable, Sendable {
     /// World-writable folders in /System/Volumes/Data/System, found as root (`Parsers.worldWritableSystemFolders`):
     /// a count, the first paths and how many folders couldn't be read. Paths only, never file contents.
     case systemWorldWritable = "system.worldWritableFolders"
+    /// Login items and background tasks from the Background Task Management database (`sfltool dumpbtm`, root
+    /// only), parsed by `BackgroundItems`: the system-wide items and the caller's own, never other users'. Names,
+    /// types, team IDs, states and paths only; UUIDs, generations and last-use times are dropped.
+    case backgroundItems = "launchd.btm"
 
     /// Facts the helper can only read with Full Disk Access. Without it they're reported as missing for that
     /// reason (never as an empty value), so rules that use them come out unknown rather than passed.
@@ -59,7 +63,7 @@ public enum PrivilegedFact: String, CaseIterable, Sendable {
         switch self {
         case .tccGrants: return true
         case .mdmPayloadTypes, .mdmProfiles, .listeningTCP, .fullDiskAccess, .launchdSystemItems, .sudoSettings,
-             .systemWorldWritable: return false
+             .systemWorldWritable, .backgroundItems: return false
         }
     }
 }
