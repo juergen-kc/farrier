@@ -3,7 +3,7 @@
 Farrier follows [semantic versioning](https://semver.org). Until 1.0, a minor version can change commands, tool
 schemas and file formats. Each section below is the text of its GitHub release.
 
-## Unreleased
+## 0.5.3
 
 - Helper: when the helper doesn't answer, `farrier helper status` (and `farrier_status`) asks launchd why, without
   root. If launchd refuses to start it (exit 78, as after switching between a development build and a release, or
