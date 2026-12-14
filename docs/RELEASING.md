@@ -111,6 +111,10 @@ files leaves in place.
   2. `sudo sfltool dumpbtm | grep -A12 16.dev.farrier.helper | grep Disposition` must say `allowed`. If it says
      `disallowed`, turn Farrier on in System Settings → General → Login Items & Extensions (Allow in the
      Background); macOS may not show a prompt. Then `sudo launchctl kickstart -k system/dev.farrier.helper`.
+  3. If `register` fails with "Operation not permitted", `unregister` turned Farrier off in Login Items: turn it on
+     there and register again. If launchd still says `needs LWCR update` after that, the background-items record
+     kept the old signature requirement. On a test Mac, `sudo sfltool resetbtm` and a restart clear it, then
+     `farrier helper register` and approve Farrier again. That resets the approval of every login item on the Mac.
 - Full Disk Access: run `farrier helper full-disk-access` and grant it again.
 
 The approval key stays (`farrier helper status` shows it), and so do the journals, plans and exceptions. Upgrades

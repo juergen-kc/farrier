@@ -8,7 +8,8 @@ schemas and file formats. Each section below is the text of its GitHub release.
 - Helper: when the helper doesn't answer, `farrier helper status` (and `farrier_status`) asks launchd why, without
   root. If launchd refuses to start it (exit 78, as after switching between a development build and a release, or
   when Farrier isn't allowed in the background), it says so and gives the fix: unregister and register the helper,
-  and turn Farrier on under Login Items. Otherwise the general hint stays.
+  and turn Farrier on under Login Items. Otherwise the general hint stays. When `farrier helper register` is refused
+  ("Operation not permitted") because Farrier is turned off under Login Items, it says so and opens that pane.
 
 - Inventory: login items and background tasks, as System Settings → General → Login Items & Extensions lists
   them, including apps' embedded jobs that the launch-item scan can't see. New helper fact `launchd.btm`, read with

@@ -138,8 +138,8 @@ Done:
       `spctl` exactly) and on the macOS 27.2.1 VM (14 apps: the Apple Development–signed Farrier builds, Chrome's ad
       hoc web-app shims and an invalid URL handler flagged; Parallels' launch jobs flagged; admins and ports listed;
       privacy grants pointing to Full Disk Access). Login items and background tasks come from the helper's
-      `launchd.btm` (`sfltool dumpbtm`; the system-wide items and the caller's own): parsed against a real dump
-      from the VM, not yet collected through the helper there.
+      `launchd.btm` (`sfltool dumpbtm`; the system-wide items and the caller's own): **validated** through the
+      helper on the VM (14 items, 7 system and 7 user; JumpCloud's marked managed, the helper on and allowed).
 
 - [x] `posture.core`: 45 checks (42 with mSCP mappings). Added: update check, download, macOS and App Store updates;
       the sealed system volume; the root account; guest account, automatic login, password hints; screen lock within
